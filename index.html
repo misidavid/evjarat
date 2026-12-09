@@ -14,7 +14,7 @@ VOICE: party game, playful but tidy; a test bench for one evening.
 IDEA: a record sleeve pulled from a crate: front is a spinning vinyl, back is the liner note with the year.
 PICTURE: the card itself, large, flipping between vinyl and answer.
 COLOUR and TYPE: tomato-red ground, black vinyl, paper-white back; Archivo 900 for the year, Archivo for text.
-LAYOUT: one column: title, mode switch, card, two big buttons, Spotify setup below.
+LAYOUT: one column: title with a gear, card, two big buttons; settings live in a pop-up sheet.
 */
 :root{color-scheme:light dark;
   --bg:light-dark(#d9402a,#1b100d);--paper:light-dark(#fbf6ef,#f4ece4);--paperInk:#1a1411;--vinyl:#141110;--accent:#d9402a;
@@ -23,13 +23,25 @@ LAYOUT: one column: title, mode switch, card, two big buttons, Spotify setup bel
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--onbg);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip;min-height:100vh}
 main{max-width:440px;margin:0 auto;padding:20px 16px 48px}
-header{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}
 h1{font-weight:900;font-size:36px;line-height:1.05;margin:0;letter-spacing:-.02em}
+.hr{display:flex;align-items:center;gap:6px}
 .count{font-size:14px;color:var(--muted);white-space:nowrap}
-.conn{font-size:13px;color:var(--muted);margin:4px 0 0}
-.modes{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:var(--chip);padding:5px;border-radius:14px;margin:14px 0 16px}
-.modes button{font:600 15px/1.2 Archivo,sans-serif;border:0;border-radius:10px;padding:11px 8px;min-height:44px;background:transparent;color:var(--onbg);cursor:pointer}
-.modes button[aria-pressed=true]{background:var(--paper);color:var(--paperInk)}
+.gear{width:44px;height:44px;display:grid;place-items:center;border:0;border-radius:12px;background:transparent;color:var(--onbg);cursor:pointer}
+.gear:hover{background:var(--chip)}
+.gear svg{width:24px;height:24px}
+/* beállítások: felugró panel */
+.sheet{width:min(440px,calc(100vw - 24px));max-height:calc(100dvh - 32px);padding:0;border:0;border-radius:20px;background:#211a17;color:#f4ece4;overflow:auto;box-shadow:0 24px 60px rgba(0,0,0,.5)}
+.sheet::backdrop{background:rgba(10,6,5,.6)}
+.sheet-head{position:sticky;top:0;display:flex;align-items:center;justify-content:space-between;padding:12px 10px 8px 20px;background:#211a17;z-index:1}
+.sheet-head h2{font-size:22px;font-weight:900;margin:0}
+.sheet-body{padding:0 20px 20px}
+.conn{font-size:14px;color:#c9b9ad;margin:0 0 12px}
+.group{border-top:1px solid rgba(255,255,255,.1);padding-top:6px;margin-top:10px}
+.group h3{font-size:13px;font-weight:700;color:#c9b9ad;margin:10px 0 4px}
+.modes{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:rgba(255,255,255,.08);padding:5px;border-radius:14px;margin:8px 0 4px}
+.modes button{font:600 15px/1.2 Archivo,sans-serif;border:0;border-radius:10px;padding:11px 8px;min-height:44px;background:transparent;color:#f4ece4;cursor:pointer}
+.modes button[aria-pressed=true]{background:#f4ece4;color:#1a1411}
 .stage{position:relative;perspective:1400px}
 .card{position:relative;z-index:1;aspect-ratio:3/4;transition:transform .6s cubic-bezier(.3,.7,.2,1);transform-style:preserve-3d}
 .card.flipped{transform:rotateY(180deg)}
@@ -58,29 +70,29 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #ffd8
 .crop.raised{z-index:3;pointer-events:auto;box-shadow:0 0 0 4px #ffd84a,0 8px 24px rgba(0,0,0,.5)}
 /* a 320x80-as Spotify-lejátszóban a lejátszógomb közepe kb. (294, 57) */
 .crop iframe,.crop>div{position:absolute;left:-270px;top:-33px;width:320px;height:80px;border:0}
-.setup{margin-top:28px;background:var(--chip);border-radius:16px;padding:4px 18px 16px}
-.setup summary{font-weight:800;font-size:18px;padding:14px 0 6px;cursor:pointer;min-height:44px}
 .step{margin:14px 0}
 .step b{display:block;margin-bottom:6px}
-.step p{margin:0 0 8px;font-size:14px;color:var(--muted)}
-input[type=text]{width:100%;font:16px/1.2 ui-monospace,Menlo,monospace;padding:12px;border-radius:10px;border:0;background:var(--paper);color:var(--paperInk);min-height:44px}
-.btn{min-height:44px;padding:10px 16px;border-radius:12px;border:2px solid var(--onbg);background:transparent;color:var(--onbg);font:700 15px/1 Archivo,sans-serif;cursor:pointer;margin-top:8px}
-.btn.solid{background:var(--onbg);color:var(--bg)}
+.step p{margin:0 0 8px;font-size:14px;color:#c9b9ad}
+input[type=text]{width:100%;font:16px/1.2 ui-monospace,Menlo,monospace;padding:12px;border-radius:10px;border:0;background:#f4ece4;color:#1a1411;min-height:44px}
+.btn{min-height:44px;padding:10px 16px;border-radius:12px;border:2px solid #f4ece4;background:transparent;color:#f4ece4;font:700 15px/1 Archivo,sans-serif;cursor:pointer;margin-top:8px}
+.btn.solid{background:#d9402a;border-color:#d9402a;color:#fff}
 .devs{display:grid;gap:6px;margin-top:8px}
-.devs label{display:flex;gap:10px;align-items:center;background:var(--chip);padding:10px 12px;border-radius:10px;min-height:44px;cursor:pointer}
+.devs label{display:flex;gap:10px;align-items:center;background:rgba(255,255,255,.08);padding:10px 12px;border-radius:10px;min-height:44px;cursor:pointer}
 .warn{background:#ffd84a;color:#1a1411;border-radius:10px;padding:10px 12px;font-size:14px;margin:10px 0}
 [hidden]{display:none!important}
 </style>
 </head>
 <body>
 <main>
-  <header><h1>Évjárat</h1><span class="count" id="count"></span></header>
-  <p class="conn" id="conn"></p>
-
-  <div class="modes" role="group" aria-label="Lejátszási mód">
-    <button id="modeF" aria-pressed="true">Teljes dal</button>
-    <button id="modeR" aria-pressed="false">Részlet (30 mp)</button>
-  </div>
+  <header>
+    <h1>Évjárat</h1>
+    <div class="hr">
+      <span class="count" id="count"></span>
+      <button class="gear" id="openSettings" aria-label="Beállítások" title="Beállítások">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      </button>
+    </div>
+  </header>
 
   <div class="stage" id="stage">
     <div class="card" id="card">
@@ -121,8 +133,28 @@ input[type=text]{width:100%;font:16px/1.2 ui-monospace,Menlo,monospace;padding:1
     <button id="next" class="primary">Következő</button>
   </div>
 
-  <details class="setup" id="setup">
-    <summary>Spotify beállítása</summary>
+</main>
+
+<dialog class="sheet" id="settings" aria-labelledby="settingsTitle">
+  <div class="sheet-head">
+    <h2 id="settingsTitle">Beállítások</h2>
+    <button class="gear" id="closeSettings" aria-label="Bezárás" title="Bezárás">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+  </div>
+  <div class="sheet-body">
+    <p class="conn" id="conn"></p>
+
+    <div class="group">
+      <h3>Lejátszás</h3>
+      <div class="modes" role="group" aria-label="Lejátszási mód">
+        <button id="modeF" aria-pressed="true">Teljes dal</button>
+        <button id="modeR" aria-pressed="false">Részlet (30 mp)</button>
+      </div>
+    </div>
+
+    <div class="group">
+    <h3>Spotify</h3>
     <div class="warn" id="hostWarn" hidden>A Spotify a „localhost” címet nem fogadja el. Nyisd meg így: <b id="ipUrl"></b></div>
     <div class="step">
       <b>1. Client ID</b>
@@ -143,8 +175,9 @@ input[type=text]{width:100%;font:16px/1.2 ui-monospace,Menlo,monospace;padding:1
       <button class="btn" id="refreshDevs">Eszközök frissítése</button>
       <div class="devs" id="devs"></div>
     </div>
-  </details>
-</main>
+    </div>
+  </div>
+</dialog>
 
 <script>
 {
@@ -227,7 +260,7 @@ input[type=text]{width:100%;font:16px/1.2 ui-monospace,Menlo,monospace;padding:1
     return j;
   }
   function explain(e) {
-    if (e.kind === 'noauth') return 'Nincs Spotify-bejelentkezés. Lent a beállításoknál tudod megcsinálni.';
+    if (e.kind === 'noauth') return 'Nincs Spotify-bejelentkezés. A fogaskerékre koppintva tudod megcsinálni.';
     if (e.status === 404) return 'Nem találom az eszközt. Nyisd meg rajta a Spotify appot, és frissítsd az eszközlistát.';
     if (e.status === 403) return 'A Spotify nem engedte (Premium kell, vagy a fiók nincs felvéve az apphoz).';
     if (e.status === 429) return 'Túl sok kérés, várj pár másodpercet.';
@@ -260,7 +293,7 @@ input[type=text]{width:100%;font:16px/1.2 ui-monospace,Menlo,monospace;padding:1
   /* ---------- lejátszás ---------- */
   async function playFull() {
     const dev = store.get('device');
-    if (!dev) { setStatus('Válassz eszközt lent a beállításoknál.'); $('setup').open = true; return; }
+    if (!dev) { setStatus('Válassz eszközt a beállításokban.'); openSettings(); return; }
     if (playing) {
       try { await api('PUT', '/me/player/pause?device_id=' + encodeURIComponent(dev.id)); setPlaying(false); setStatus('Szünet'); }
       catch (e) { setStatus(explain(e)); }
@@ -339,7 +372,7 @@ input[type=text]{width:100%;font:16px/1.2 ui-monospace,Menlo,monospace;padding:1
   function readyText() {
     if (mode === 'R') { setStatus(ctrl ? 'Kész, mehet a zene.' : 'Lejátszó betöltése…'); setHint('30 mp-es részlet, a telefonon semmi nem látszik.'); return; }
     const dev = store.get('device');
-    setStatus(!store.get('auth') ? 'Előbb jelentkezz be lent.' : dev ? 'Kész, mehet a zene.' : 'Válassz eszközt lent.');
+    setStatus(!store.get('auth') ? 'Előbb jelentkezz be (fogaskerék, jobbra fent).' : dev ? 'Kész, mehet a zene.' : 'Válassz eszközt (fogaskerék, jobbra fent).');
     setHint(dev ? 'A dal itt szól: ' + dev.name : '');
   }
   async function draw() {
@@ -407,6 +440,17 @@ input[type=text]{width:100%;font:16px/1.2 ui-monospace,Menlo,monospace;padding:1
   $('login').addEventListener('click', login);
   $('logout').addEventListener('click', () => { store.set('auth', null); store.set('device', null); $('devs').textContent = ''; renderConn(); });
   $('refreshDevs').addEventListener('click', refreshDevices);
+  function openSettings() {
+    const d = $('settings');
+    if (d.open) return;
+    if (d.showModal) d.showModal(); else d.setAttribute('open', '');
+    if (store.get('auth')) refreshDevices();
+  }
+  const closeSettings = () => { const d = $('settings'); if (d.close) d.close(); else d.removeAttribute('open'); };
+  $('openSettings').addEventListener('click', openSettings);
+  $('closeSettings').addEventListener('click', closeSettings);
+  // a panel mellé (a sötét háttérre) koppintva is bezárul
+  $('settings').addEventListener('click', e => { if (e.target === $('settings')) closeSettings(); });
   addEventListener('resize', placeCrop);
 
   /* ---------- indulás ---------- */
@@ -419,7 +463,7 @@ input[type=text]{width:100%;font:16px/1.2 ui-monospace,Menlo,monospace;padding:1
     await handleRedirect();
     renderConn();
     await draw();
-    if (!store.get('auth') || !store.get('device')) $('setup').open = true;
+    if (!store.get('auth') || !store.get('device')) openSettings();
     if (store.get('auth')) refreshDevices();
   })();
 }
