@@ -42,7 +42,7 @@ h1{font-weight:900;font-size:36px;line-height:1.05;margin:0;letter-spacing:-.02e
 @keyframes spin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.spin svg{animation:none}.card{transition:none}}
 .status{font-size:15px;color:#c9b9ad;text-align:center;min-height:24px;margin:6px 0 12px}
-.play{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:56px;border:0;border-radius:16px;background:var(--accent);color:#fff;font:800 18px/1 Archivo,sans-serif;cursor:pointer}
+.play{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:56px;border:0;border-radius:16px;background:var(--accent);color:#fff;font:800 18px/1 Archivo,sans-serif;cursor:pointer;text-decoration:none}
 .play:disabled{opacity:.5;cursor:default}
 .hint{font-size:13px;color:#c9b9ad;text-align:center;margin:10px 0 0;min-height:20px}
 .year{font-weight:900;font-size:clamp(84px,30vw,128px);line-height:.9;color:var(--accent);letter-spacing:-.04em}
@@ -102,6 +102,7 @@ input[type=text]{width:100%;font:16px/1.2 ui-monospace,Menlo,monospace;padding:1
         <div>
           <p class="status" id="status" aria-live="polite"></p>
           <button class="play" id="play">▶&nbsp; Lejátszás</button>
+          <a class="play" id="wake" href="spotify:" hidden>Spotify felébresztése</a>
           <p class="hint" id="hint"></p>
         </div>
       </div>
@@ -137,7 +138,8 @@ input[type=text]{width:100%;font:16px/1.2 ui-monospace,Menlo,monospace;padding:1
     </div>
     <div class="step">
       <b>3. Melyik eszközön szóljon?</b>
-      <p>Nyisd meg a Spotify appot azon az eszközön (telefon, gép, hangszóró), aztán frissíts.</p>
+      <p>Nyisd meg a Spotify appot azon az eszközön (telefon, gép, hangszóró), aztán frissíts. Ezt csak egyszer kell: ha később elalszik a Spotify, az app szól, és egy koppintással felébreszted.</p>
+      <p>Tipp: játék közben kapcsold ki az energiatakarékos módot, így az iPad ritkábban altatja el a Spotify-t.</p>
       <button class="btn" id="refreshDevs">Eszközök frissítése</button>
       <div class="devs" id="devs"></div>
     </div>
@@ -265,11 +267,53 @@ input[type=text]{width:100%;font:16px/1.2 ui-monospace,Menlo,monospace;padding:1
       return;
     }
     setStatus('Indítás…');
-    try {
-      await api('PUT', '/me/player/play?device_id=' + encodeURIComponent(dev.id), {uris: ['spotify:track:' + cur().id], position_ms: 0});
-      setPlaying(true); setStatus('Szól · teljes dal · ' + dev.name);
-    } catch (e) { setPlaying(false); setStatus(explain(e)); }
+    const body = {uris: ['spotify:track:' + cur().id], position_ms: 0};
+    const start = id => api('PUT', '/me/player/play?device_id=' + encodeURIComponent(id), body);
+    try { await start(dev.id); }
+    catch (e) {
+      if (e.status !== 404) { setPlaying(false); setStatus(explain(e)); return; }
+      // 404: az eszköz eltűnt. Megkeressük újra (lehet, hogy új azonosítóval jött vissza).
+      let d = null; try { d = await resolveDevice(); } catch {}
+      if (!d) { pendingResume = true; setPlaying(false); showAsleep(true); return; }
+      try { await start(d.id); }
+      catch (e2) { setPlaying(false); if (e2.status === 404) { pendingResume = true; showAsleep(true); } else setStatus(explain(e2)); return; }
+    }
+    setPlaying(true); setStatus('Szól · teljes dal · ' + store.get('device').name);
   }
+
+  /* ---------- elalvó Spotify (iOS a háttérben elaltatja) ---------- */
+  let pendingResume = false;
+  async function resolveDevice() {
+    const sel = store.get('device');
+    if (!sel) return null;
+    const j = await api('GET', '/me/player/devices');
+    const list = (j && j.devices) || [];
+    const d = list.find(x => x.id === sel.id) || list.find(x => x.name === sel.name);
+    if (d && d.id !== sel.id) store.set('device', {id: d.id, name: d.name});
+    return d ? {id: d.id, name: d.name} : null;
+  }
+  function showAsleep(on) {
+    $('wake').hidden = !on; $('play').hidden = on;
+    if (!on) return;
+    const dev = store.get('device');
+    setStatus('A Spotify elaludt' + (dev ? ' ezen: ' + dev.name : '') + '.');
+    setHint(pendingResume ? 'Koppints, majd a Spotify-ból lépj vissza ide. A dal magától elindul.' : 'Koppints, majd a Spotify-ból lépj vissza ide.');
+  }
+  // csendes ellenőrzés új kártyánál és visszatéréskor, hogy a gond még a Lejátszás előtt kiderüljön
+  async function checkDevice(tries = 1) {
+    if (mode !== 'F' || !store.get('auth') || !store.get('device')) return;
+    for (let i = 0; i < tries; i++) {
+      let d = null; try { d = await resolveDevice(); } catch { return; }
+      if (d) {
+        showAsleep(false);
+        if (pendingResume) { pendingResume = false; playFull(); } else if (!playing) readyText();
+        return;
+      }
+      if (i < tries - 1) await new Promise(r => setTimeout(r, 1500));
+    }
+    if (!playing) showAsleep(true);
+  }
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkDevice(4); });
   async function stopFull() {
     const dev = store.get('device');
     if (playing && dev) { try { await api('PUT', '/me/player/pause?device_id=' + encodeURIComponent(dev.id)); } catch {} }
@@ -306,16 +350,18 @@ input[type=text]{width:100%;font:16px/1.2 ui-monospace,Menlo,monospace;padding:1
     $('card').classList.remove('flipped');
     $('year').textContent = s.year; $('song').textContent = s.title; $('artist').textContent = s.artist; $('note').textContent = s.note || '';
     $('count').textContent = `${pos + 1}. kártya · még ${deck.length - pos - 1}`;
-    setPlaying(false); started = false; lowerCrop();
+    setPlaying(false); started = false; lowerCrop(); pendingResume = false;
     if (ctrl) ctrl.loadUri('spotify:track:' + s.id);
-    readyText();
+    showAsleep(false); readyText(); checkDevice();
   }
   function setMode(m) {
     if (playing) { if (mode === 'F') stopFull(); else if (ctrl) ctrl.pause(); }
     mode = m; setPlaying(false); lowerCrop();
     $('modeF').setAttribute('aria-pressed', m === 'F'); $('modeR').setAttribute('aria-pressed', m === 'R');
+    pendingResume = false; showAsleep(false);
     if (m === 'R') loadEmbed();
     readyText();
+    if (m === 'F') checkDevice();
   }
   function renderConn() {
     const a = store.get('auth'), dev = store.get('device');
