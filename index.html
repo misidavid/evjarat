@@ -304,8 +304,8 @@ input.name-in,input.mem-in{font:600 16px/1.2 Archivo,sans-serif}
         <li>Aki először összegyűjti a kártyákat, nyer.</li>
         <li>Zsetonok: mindenki kettővel indul, legfeljebb öt lehet. Zsetonért lehet lopni.</li>
         <li>Lopás 1 zsetonért: felfedés előtt egy másik csapat egy másik helyre teszi a dalt. Ha a soron lévők tévedtek, a lopók viszont eltalálták, a kártya a lopóké.</li>
-        <li>Előadó és cím: a felfedés előtt mondjátok be. Ha a soron lévők pontosan kitalálják, kapnak egy zsetont.</li>
-        <li>A lopók is bemondhatják lopáskor. Ha ők eltalálják, a soron lévők viszont nem, ők kapnak egy zsetont, így a lopásuk ingyenes volt. Ha a soron lévők már kitalálták, a lopók nem kapnak érte zsetont.</li>
+        <li>Előadó és cím: a felfedés előtt bármelyik csapat bemondhatja, lopás nélkül is. Ha a soron lévők pontosan kitalálják, ők kapnak egy zsetont.</li>
+        <li>Ha a soron lévők nem tudták, az a másik csapat kap zsetont, amelyik először mondta be helyesen. Ha ez a lopó csapat, a lopása így ingyenes volt.</li>
       </ul>
     </details>
     <button class="btn solid wide" id="startGame">Játék indítása</button>
@@ -791,6 +791,7 @@ input.name-in,input.mem-in{font:600 16px/1.2 Archivo,sans-serif}
   const MAXTOK = 5;
   let game = store.get('game');
   if (game && !(Array.isArray(game.teams) && game.teams.length && game.mystery)) game = null;
+  if (game && game.stealBonus && game.result && game.result.stealTried != null) { game.otherBonus = game.result.stealTried; game.otherBonusGain = game.stealBonusGain || 0; }
   let selecting = null;   // a lopni készülő csapat indexe, amíg helyet választ
   let viewTeam = null;    // kinek az idővonalát nézzük (null: a soron lévőét)
   const saveGame = () => store.set('game', game);
@@ -831,7 +832,7 @@ input.name-in,input.mem-in{font:600 16px/1.2 Archivo,sans-serif}
   function newTurnSong() {
     const {s} = nextSong(inPlay());
     markPlayed(s.id);
-    Object.assign(game, {mystery: songOf(s), phase: 'place', pick: null, steal: null, bonus: false, bonusGain: 0, stealBonus: false, stealBonusGain: 0, result: null, undo: null, winner: null});
+    Object.assign(game, {mystery: songOf(s), phase: 'place', pick: null, steal: null, bonus: false, bonusGain: 0, otherBonus: null, otherBonusGain: 0, result: null, undo: null, winner: null});
     selecting = null; viewTeam = null;
     saveGame(); renderGame(); updateLibInfo(); loadSong(game.mystery);
   }
@@ -865,23 +866,23 @@ input.name-in,input.mem-in{font:600 16px/1.2 Archivo,sans-serif}
     saveGame(); renderGame();
   }
   function undoReveal() { if (!game.undo) return; game = JSON.parse(game.undo); selecting = null; viewTeam = null; saveGame(); renderGame(); }
-  // Előadó + cím zseton. key: 'bonus' (soron lévők) vagy 'stealBonus' (lopók). A ...Gain azt jegyzi,
-  // tényleg kaptak-e zsetont (ötnél nem kapnak), hogy a visszavétel pontos legyen.
-  function setBonus(key, ti, on) {
-    const t = game.teams[ti], gk = key + 'Gain';
-    if (on && !game[key]) { const add = t.tokens < MAXTOK ? 1 : 0; t.tokens += add; game[key] = true; game[gk] = add; }
-    else if (!on && game[key]) { t.tokens = Math.max(0, t.tokens - (game[gk] || 0)); game[key] = false; game[gk] = 0; }
+  // Előadó + cím zseton. A soron lévők mindig kaphatnak; a többi csapat közül egy (aki először mondta be),
+  // de csak ha a soron lévők nem találták ki. A ...Gain azt jegyzi, tényleg kaptak-e zsetont (ötnél már
+  // nem kapnak), hogy a visszavétel pontos legyen.
+  function giveToken(t) { const add = t.tokens < MAXTOK ? 1 : 0; t.tokens += add; return add; }
+  function setOther(ti) {
+    if (game.otherBonus != null) { const t = game.teams[game.otherBonus]; t.tokens = Math.max(0, t.tokens - (game.otherBonusGain || 0)); }
+    game.otherBonus = ti; game.otherBonusGain = ti == null ? 0 : giveToken(game.teams[ti]);
   }
   function toggleBonus() {
-    setBonus('bonus', game.turn, !game.bonus);
-    // ha a soron lévők kitalálták, a lopóknak már nem jár érte zseton
-    if (game.bonus && game.result && game.result.stealTried != null) setBonus('stealBonus', game.result.stealTried, false);
+    const t = game.teams[game.turn];
+    if (game.bonus) { t.tokens = Math.max(0, t.tokens - (game.bonusGain || 0)); game.bonus = false; game.bonusGain = 0; }
+    else { game.bonus = true; game.bonusGain = giveToken(t); setOther(null); }
     saveGame(); renderGame();
   }
-  function toggleStealBonus() {
-    const r = game.result;
-    if (!r || r.stealTried == null || game.bonus) return;
-    setBonus('stealBonus', r.stealTried, !game.stealBonus);
+  function toggleOtherBonus(i) {
+    if (game.bonus || i === game.turn) return;
+    setOther(game.otherBonus === i ? null : i);
     saveGame(); renderGame();
   }
   function nextTurn() {
@@ -970,10 +971,7 @@ input.name-in,input.mem-in{font:600 16px/1.2 Archivo,sans-serif}
     $('reveal').textContent = placing ? 'Felfedés' : 'Felfedve';
     if (placing) {
       if (g.tokens && g.teams.length > 1) {
-        const stn = g.steal ? g.teams[g.steal.team].name : null;
-        A.push(el('p', {className: 'tip', textContent: g.pick == null ? 'Lopni a tipp után lehet, 1 zsetonért.'
-          : stn ? `${stn}: mondjátok be az előadót és a címet is! Ha ti eltaláljátok, a soron lévők viszont nem, +1 zsetont kaptok.`
-          : 'Lopás 1 zsetonért, a felfedés előtt. Aki lopáskor az előadót és a címet is eltalálja, zsetont kaphat.'}));
+        A.push(el('p', {className: 'tip', textContent: g.pick == null ? 'Lopni a tipp után lehet, 1 zsetonért.' : 'Lopás 1 zsetonért, a felfedés előtt:'}));
         A.push(el('div', {className: 'stealrow'}, ...g.teams.map((t, i) => {
           if (i === g.turn) return null;
           const mine = g.steal && g.steal.team === i;
@@ -982,6 +980,7 @@ input.name-in,input.mem-in{font:600 16px/1.2 Archivo,sans-serif}
             textContent: mine ? `${t.name}: mégse lop` : selecting === i ? `${t.name}: válasszatok helyet` : `${t.name} lop`});
         })));
       }
+      if (g.tokens) A.push(el('p', {className: 'tip', textContent: 'Előadó és cím: a felfedés előtt bármelyik csapat bemondhatja, +1 zseton.'}));
     } else {
       const r = g.result, s = g.mystery;
       const st = r.stolenBy != null ? g.teams[r.stolenBy] : null, tried = r.stealTried != null ? g.teams[r.stealTried] : null;
@@ -999,10 +998,11 @@ input.name-in,input.mem-in{font:600 16px/1.2 Archivo,sans-serif}
           const lbl = (t, on, gain, extra = '') => (on ? '✓ ' : '') + t.name + extra + (on && !gain ? ' (már öt zsetonja van)' : '');
           A.push(el('p', {className: 'tip', textContent: 'Ki találta ki az előadót és a címet is? +1 zseton'}));
           A.push(el('div', {className: 'stealrow'},
-            el('button', {className: 'stealbtn', style: tvars(act), 'aria-pressed': String(!!g.bonus), onclick: toggleBonus, textContent: lbl(act, g.bonus, g.bonusGain)}),
-            tried ? el('button', {className: 'stealbtn', style: tvars(tried), 'aria-pressed': String(!!g.stealBonus), disabled: !!g.bonus, onclick: toggleStealBonus,
-              textContent: lbl(tried, g.stealBonus, g.stealBonusGain, ' (lopó)')}) : null));
-          if (tried && g.bonus) A.push(el('p', {className: 'tip', textContent: `${tried.name} nem kap zsetont, mert a soron lévők is kitalálták.`}));
+            el('button', {className: 'stealbtn', style: tvars(act), 'aria-pressed': String(!!g.bonus), onclick: toggleBonus, textContent: lbl(act, g.bonus, g.bonusGain, ' (soron)')}),
+            ...g.teams.map((t, i) => i === g.turn ? null : el('button', {className: 'stealbtn', style: tvars(t), 'aria-pressed': String(g.otherBonus === i),
+              disabled: !!g.bonus, onclick: () => toggleOtherBonus(i), textContent: lbl(t, g.otherBonus === i, g.otherBonusGain, i === r.stealTried ? ' (lopó)' : '')})).filter(Boolean)));
+          if (g.bonus && g.teams.length > 1) A.push(el('p', {className: 'tip', textContent: 'A többiek nem kapnak zsetont, mert a soron lévők is kitalálták.'}));
+          else if (g.teams.length > 2) A.push(el('p', {className: 'tip', textContent: 'A többi csapat közül az kapja, aki először mondta be.'}));
         }
         const nx = g.teams[(g.turn + 1) % g.teams.length];
         A.push(el('button', {className: 'big', textContent: g.teams.length > 1 ? `Következő: ${nx.name}` : 'Következő dal', onclick: nextTurn}));
