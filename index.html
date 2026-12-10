@@ -347,6 +347,7 @@ input.name-in,input.mem-in{font:600 16px/1.2 Archivo,sans-serif}
     <div class="step">
       <b>3. Melyik eszközön szóljon?</b>
       <p>Nyisd meg a Spotify appot azon az eszközön (telefon, gép, hangszóró), aztán frissíts. Ezt csak egyszer kell: ha később elalszik a Spotify, az app szól, és egy koppintással felébreszted.</p>
+      <p>Hogy ne aludjon el: a dalok között és szünetben az app egy teljesen néma számot játszik a Spotify-ban, mert az iPad csak a némán álló Spotify-t altatja el. 40 perc tétlenség után, vagy ha bezárod az oldalt, ez is leáll.</p>
       <p>Tipp: játék közben kapcsold ki az energiatakarékos módot, így az iPad ritkábban altatja el a Spotify-t.</p>
       <button class="btn" id="refreshDevs">Eszközök frissítése</button>
       <div class="devs" id="devs"></div>
@@ -512,28 +513,89 @@ input.name-in,input.mem-in{font:600 16px/1.2 Archivo,sans-serif}
   }
 
   /* ---------- lejátszás ---------- */
+  // Az iOS felfüggeszti a háttérben lévő Spotify-t, ha nem szól semmi, és ilyenkor az eszköz eltűnik a
+  // listából. Ezért szünet helyett és minden dal után teljesen néma számok szólnak (Silenzio: 30, 10 és
+  // 5 perc csend; az előzetesük lemérve csupa nulla). Amíg az app nyitva van, a csendet magától frissíti;
+  // hosszú tétlenség után, módváltáskor és az oldal bezárásakor valódi szünet jön.
+  const SILENCE = ['0XycH5D4znCfJIBeYt3upG', '6gWSdJ0JS8hPUrKDUrgEwj', '0rte8cy8nE0vrkMXQ3kLHg'].map(id => 'spotify:track:' + id);
+  const SILENCE_REFRESH = 25 * 60 * 1000;   // a három néma szám együtt 45 perc; ennyi után elölről kezdjük
+  const IDLE_STOP = 40 * 60 * 1000;         // ennyi érintés nélküli idő után már valódi szünet jön
+  let pausedAt = 0, endTimer = 0, silenceSince = 0, lastTouch = Date.now();
+  addEventListener('pointerdown', () => { lastTouch = Date.now(); }, true);
+
+  const playOn = (id, body) => api('PUT', '/me/player/play?device_id=' + encodeURIComponent(id), body);
+  // Lejátszás a kiválasztott eszközön. Ha onnan eltűnt, megkeressük újra (lehet, hogy új azonosítóval jött
+  // vissza), és ha a listán van, de nem fogadja a parancsot, előbb átvesszük rá a lejátszást.
+  // false: az eszköz tényleg alszik.
+  async function sendPlay(body) {
+    try { await playOn(store.get('device').id, body); return true; }
+    catch (e) { if (e.status !== 404) throw e; }
+    let d = null; try { d = await resolveDevice(); } catch {}
+    if (!d) return false;
+    try { await playOn(d.id, body); return true; }
+    catch (e) { if (e.status !== 404) throw e; }
+    try { await api('PUT', '/me/player', {device_ids: [d.id], play: false}); } catch {}
+    await new Promise(r => setTimeout(r, 700));
+    try { await playOn(d.id, body); return true; }
+    catch (e) { if (e.status !== 404) throw e; return false; }
+  }
+  async function playSilence() {
+    clearTimeout(endTimer);
+    if (!store.get('auth') || !store.get('device')) return;
+    try { if (await sendPlay({uris: SILENCE, offset: {position: 0}})) silenceSince = Date.now(); } catch {}
+  }
   async function playFull() {
     const dev = store.get('device');
     if (!dev) { setStatus('Válassz eszközt a beállításokban.'); openSettings(); return; }
+    const s = cur();
     if (playing) {
-      try { await api('PUT', '/me/player/pause?device_id=' + encodeURIComponent(dev.id)); setPlaying(false); setStatus('Szünet'); }
-      catch (e) { setStatus(explain(e)); }
+      // szünet: megjegyezzük, hol tart a dal, és csendre váltunk, hogy a Spotify ébren maradjon
+      setPlaying(false); setStatus('Szünet');
+      try { const st = await api('GET', '/me/player'); if (st && st.item && st.item.id === s.id) pausedAt = st.progress_ms || 0; } catch {}
+      await playSilence();
       return;
     }
     setStatus('Indítás…');
-    const body = {uris: ['spotify:track:' + cur().id], position_ms: 0};
-    const start = id => api('PUT', '/me/player/play?device_id=' + encodeURIComponent(id), body);
-    try { await start(dev.id); }
+    const song = 'spotify:track:' + s.id;
+    let ok = false;
+    try { ok = await sendPlay({uris: [song, ...SILENCE], offset: {position: 0}, position_ms: pausedAt}); }
     catch (e) {
-      if (e.status !== 404) { setPlaying(false); setStatus(explain(e)); return; }
-      // 404: az eszköz eltűnt. Megkeressük újra (lehet, hogy új azonosítóval jött vissza).
-      let d = null; try { d = await resolveDevice(); } catch {}
-      if (!d) { pendingResume = true; setPlaying(false); showAsleep(true); return; }
-      try { await start(d.id); }
-      catch (e2) { setPlaying(false); if (e2.status === 404) { pendingResume = true; showAsleep(true); } else setStatus(explain(e2)); return; }
+      // ha a néma számokkal együtt nem megy, legalább a dal szóljon
+      try { if (e.status === 400 || e.status === 403) ok = await sendPlay({uris: [song], position_ms: pausedAt}); else throw e; }
+      catch (e2) { setPlaying(false); setStatus(explain(e2)); return; }
     }
-    setPlaying(true); setStatus('Szól · teljes dal · ' + store.get('device').name);
+    if (!ok) { pendingResume = true; setPlaying(false); showAsleep(true); return; }
+    if (cur() !== s) { playSilence(); return; }   // közben már új kártya jött
+    silenceSince = 0;
+    setPlaying(true); setStatus((pausedAt ? 'Szól tovább' : 'Szól') + ' · teljes dal · ' + store.get('device').name);
+    watchEnd(s);
   }
+  // A dal végén a gomb újra Lejátszás lesz (a Spotify-ban ilyenkor már a csend szól).
+  function watchEnd(s, attempt = 0) {
+    clearTimeout(endTimer);
+    endTimer = setTimeout(async () => {
+      let st = null; try { st = await api('GET', '/me/player'); } catch {}
+      if (!playing || cur() !== s) return;
+      if (!st || !st.item || st.item.id !== s.id) { if (attempt < 2) watchEnd(s, attempt + 1); return; }
+      endTimer = setTimeout(() => {
+        if (!playing || cur() !== s) return;
+        setPlaying(false); pausedAt = 0; silenceSince = Date.now();
+        setStatus('Vége a dalnak.'); setHint('A Lejátszással újra meghallgathatjátok.');
+      }, Math.max(0, (st.item.duration_ms || 0) - (st.progress_ms || 0)) + 800);
+    }, 2000);
+  }
+  // Amíg az app látszik: a csendet időnként újraindítjuk, hosszú tétlenség után viszont leállítjuk.
+  setInterval(() => {
+    if (mode !== 'F' || playing || !silenceSince || document.visibilityState !== 'visible') return;
+    if (Date.now() - lastTouch > IDLE_STOP) { stopFull(true); return; }
+    if (Date.now() - silenceSince > SILENCE_REFRESH) playSilence();
+  }, 60 * 1000);
+  // az oldal bezárásakor ne szóljon tovább a csend a Spotify-ban
+  addEventListener('pagehide', () => {
+    const a = store.get('auth'), dev = store.get('device');
+    if (mode !== 'F' || !a || !dev || Date.now() > a.exp || !(playing || silenceSince)) return;
+    fetch(API + '/me/player/pause?device_id=' + encodeURIComponent(dev.id), {method: 'PUT', keepalive: true, headers: {Authorization: 'Bearer ' + a.access}}).catch(() => {});
+  });
 
   /* ---------- elalvó Spotify (iOS a háttérben elaltatja) ---------- */
   let pendingResume = false;
@@ -568,9 +630,16 @@ input.name-in,input.mem-in{font:600 16px/1.2 Archivo,sans-serif}
     if (!playing) showAsleep(true);
   }
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkDevice(4); });
-  async function stopFull() {
+  // Új kártyánál a dal helyett csend szól. hard: valódi szünet (módváltás, hosszú tétlenség).
+  async function stopFull(hard = false) {
     const dev = store.get('device');
-    if (playing && dev) { try { await api('PUT', '/me/player/pause?device_id=' + encodeURIComponent(dev.id)); } catch {} }
+    clearTimeout(endTimer);
+    if (!dev || !store.get('auth')) return;
+    if (hard) {
+      if (playing || silenceSince) { try { await api('PUT', '/me/player/pause?device_id=' + encodeURIComponent(dev.id)); } catch {} }
+      silenceSince = 0; return;
+    }
+    if (playing) await playSilence();
   }
 
   function placeCrop() {
@@ -599,7 +668,7 @@ input.name-in,input.mem-in{font:600 16px/1.2 Archivo,sans-serif}
   // egy dal betöltése a lejátszóba (szabad játékban és csapatjátékban is)
   async function loadSong(s) {
     if (mode === 'F') await stopFull(); else if (ctrl && playing) ctrl.pause();
-    current = s;
+    current = s; pausedAt = 0;
     $('card').classList.remove('flipped');
     $('year').textContent = s.year; $('song').textContent = s.title; $('artist').textContent = s.artist;
     $('note').textContent = [LANG[s.lang], s.genre].filter(Boolean).join(' · ');
@@ -616,7 +685,8 @@ input.name-in,input.mem-in{font:600 16px/1.2 Archivo,sans-serif}
     updateLibInfo();
   }
   function setMode(m) {
-    if (playing) { if (mode === 'F') stopFull(); else if (ctrl) ctrl.pause(); }
+    if (mode === 'F') { if (m !== 'F') stopFull(true); else if (playing) stopFull(); }
+    else if (playing && ctrl) ctrl.pause();
     mode = m; setPlaying(false); lowerCrop();
     $('modeF').setAttribute('aria-pressed', m === 'F'); $('modeR').setAttribute('aria-pressed', m === 'R');
     pendingResume = false; showAsleep(false);
