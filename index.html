@@ -2,9 +2,19 @@
 <html lang="hu">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Évjárat – próba</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Évjárat</title>
 <meta name="robots" content="noindex, nofollow">
+<!-- kezdőképernyőre téve saját ikonnal, böngészősáv nélkül indul -->
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Évjárat">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#d9402a" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1b100d" media="(prefers-color-scheme: dark)">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800;900&display=swap" rel="stylesheet">
@@ -20,12 +30,12 @@ a compact black player strip, and the active team's timeline of small paper card
 the mystery song into. iPad landscape: two columns (turn + player + actions | scoreboard + timeline).
 */
 :root{color-scheme:light dark;
-  --bg:light-dark(#d9402a,#1b100d);--paper:light-dark(#fbf6ef,#f4ece4);--paperInk:#1a1411;--vinyl:#141110;--accent:#d9402a;
-  --onbg:light-dark(#fff8f2,#f4ece4);--muted:light-dark(#ffe3d9,#c9b9ad);--chip:light-dark(rgba(0,0,0,.18),rgba(255,255,255,.08))}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+  --bg:#d9402a;--paper:#fbf6ef;--paperInk:#1a1411;--vinyl:#141110;--accent:#d9402a;
+  --onbg:#fff8f2;--muted:#ffe3d9;--chip:rgba(0,0,0,.18)}
+@media (prefers-color-scheme:dark){:root{--bg:#1b100d;--paper:#f4ece4;--onbg:#f4ece4;--muted:#c9b9ad;--chip:rgba(255,255,255,.08)}}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--onbg);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip;min-height:100vh}
-main{max-width:440px;margin:0 auto;padding:20px 16px 48px}
+main{max-width:440px;margin:0 auto;padding:max(20px,calc(env(safe-area-inset-top) + 10px)) max(16px,env(safe-area-inset-right)) max(48px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
 header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}
 h1{font-weight:900;font-size:36px;line-height:1.05;margin:0;letter-spacing:-.02em}
 .hr{display:flex;align-items:center;gap:6px}
@@ -34,7 +44,7 @@ h1{font-weight:900;font-size:36px;line-height:1.05;margin:0;letter-spacing:-.02e
 .gear:hover{background:var(--chip)}
 .gear svg{width:24px;height:24px}
 /* beállítások: felugró panel */
-.sheet{width:min(440px,calc(100vw - 24px));max-height:calc(100dvh - 32px);padding:0;border:0;border-radius:20px;background:#211a17;color:#f4ece4;overflow:auto;box-shadow:0 24px 60px rgba(0,0,0,.5)}
+.sheet{width:min(440px,calc(100vw - 24px));max-height:calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom));padding:0;border:0;border-radius:20px;background:#211a17;color:#f4ece4;overflow:auto;box-shadow:0 24px 60px rgba(0,0,0,.5)}
 .sheet::backdrop{background:rgba(10,6,5,.6)}
 .sheet-head{position:sticky;top:0;display:flex;align-items:center;justify-content:space-between;padding:12px 10px 8px 20px;background:#211a17;z-index:1}
 .sheet-head h2{font-size:22px;font-weight:900;margin:0}
@@ -234,7 +244,7 @@ input.name-in,input.mem-in{font:600 16px/1.2 Archivo,sans-serif}
         <div>
           <p class="status" id="status" aria-live="polite"></p>
           <div class="pbtns">
-            <button class="play" id="play">▶&nbsp; Lejátszás</button>
+            <button class="play" id="play">▶&#xFE0E;&nbsp; Lejátszás</button>
             <a class="play" id="wake" href="spotify:" hidden>Spotify felébresztése</a>
             <button class="play reveal" id="reveal" disabled>Felfedés</button>
           </div>
@@ -343,6 +353,12 @@ input.name-in,input.mem-in{font:600 16px/1.2 Archivo,sans-serif}
       <button class="btn" id="resetHist">Lejátszott dalok törlése</button>
     </div>
 
+    <div class="group" id="appGroup" hidden>
+      <h3>Alkalmazás</h3>
+      <p class="libinfo">Kezdőképernyőről indítva nincs böngészősáv. Ha új verzió jött ki, vagy valami beragadt, itt újratöltheted.</p>
+      <button class="btn" id="reloadApp">App újratöltése</button>
+    </div>
+
     <div class="group">
     <h3>Spotify</h3>
     <div class="warn" id="hostWarn" hidden>A Spotify a „localhost” címet nem fogadja el. Nyisd meg így: <b id="ipUrl"></b></div>
@@ -371,7 +387,7 @@ input.name-in,input.mem-in{font:600 16px/1.2 Archivo,sans-serif}
 </dialog>
 
 <script>
-{
+(() => {   // függvénybe zárva (nem sima blokkba): a régebbi iOS Safari blokkos függvényekkel hibázott
   // Tartalék dallista arra az esetre, ha a songs.dat nem töltődne be.
   // Az évszám mindenhol az eredeti megjelenés éve (nem a Spotify-on látható újrakiadásé).
   const FALLBACK = [
@@ -399,7 +415,7 @@ input.name-in,input.mem-in{font:600 16px/1.2 Archivo,sans-serif}
   let ctrl = null, started = false, fallbackTimer = 0;   // részlet mód
   const setStatus = t => { $('status').textContent = t; };
   const setHint = t => { $('hint').textContent = t; };
-  const setPlaying = on => { playing = on; $('record').classList.toggle('spin', on); $('play').innerHTML = on ? '❚❚&nbsp; Szünet' : '▶&nbsp; Lejátszás'; };
+  const setPlaying = on => { playing = on; $('record').classList.toggle('spin', on); $('play').innerHTML = on ? '❚❚&nbsp; Szünet' : '▶&#xFE0E;&nbsp; Lejátszás'; };
   const cur = () => current;
 
   /* ---------- dallista és pakli ---------- */
@@ -941,7 +957,7 @@ input.name-in,input.mem-in{font:600 16px/1.2 Archivo,sans-serif}
         className: 'pill' + (i === vi ? ' on' : ''), style: tvars(t), 'aria-pressed': String(i === vi),
         'aria-label': `${t.name}: ${t.cards.length} kártya a ${g.target}-ből${g.tokens ? ', ' + t.tokens + ' zseton' : ''}. Idővonal megnézése.`,
         onclick: () => { viewTeam = i; renderGame(); }},
-      el('span', {className: 'pn', textContent: (i === g.turn && !over ? '▶ ' : '') + t.name}),
+      el('span', {className: 'pn', textContent: (i === g.turn && !over ? '▶\uFE0E ' : '') + t.name}),
       el('span', {className: 'bar'}, el('i', {style: `width:${Math.min(100, t.cards.length / g.target * 100)}%`})),
       el('span', {className: 'ps'}, el('span', {textContent: `${t.cards.length} / ${g.target}`}),
         g.tokens ? el('span', {textContent: t.tokens ? '●'.repeat(t.tokens) : 'nincs zseton'}) : null))));
@@ -1103,6 +1119,10 @@ input.name-in,input.mem-in{font:600 16px/1.2 Archivo,sans-serif}
   }, () => !!game && game.phase !== 'over');
   confirmTap($('exitGame'), 'Biztos? Az állás elvész. Koppints újra', () => { closeTeams(); exitGame(); }, () => !!game && game.phase !== 'over');
 
+  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  $('appGroup').hidden = !standalone;
+  $('reloadApp').addEventListener('click', () => location.reload());
+
   /* ---------- indulás ---------- */
   (async () => {
     if (location.hostname === 'localhost') {
@@ -1118,7 +1138,7 @@ input.name-in,input.mem-in{font:600 16px/1.2 Archivo,sans-serif}
     if (!store.get('auth') || !store.get('device')) openSettings();
     if (store.get('auth')) refreshDevices();
   })();
-}
+})();
 </script>
 </body>
 </html>
