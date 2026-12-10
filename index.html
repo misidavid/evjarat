@@ -42,6 +42,8 @@ h1{font-weight:900;font-size:36px;line-height:1.05;margin:0;letter-spacing:-.02e
 .modes{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:rgba(255,255,255,.08);padding:5px;border-radius:14px;margin:8px 0 4px}
 .modes button{font:600 15px/1.2 Archivo,sans-serif;border:0;border-radius:10px;padding:11px 8px;min-height:44px;background:transparent;color:#f4ece4;cursor:pointer}
 .modes button[aria-pressed=true]{background:#f4ece4;color:#1a1411}
+.modes.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+.libinfo{font-size:14px;color:#c9b9ad;margin:8px 0 0}
 .stage{position:relative;perspective:1400px}
 .card{position:relative;z-index:1;aspect-ratio:3/4;transition:transform .6s cubic-bezier(.3,.7,.2,1);transform-style:preserve-3d}
 .card.flipped{transform:rotateY(180deg)}
@@ -154,6 +156,17 @@ input[type=text]{width:100%;font:16px/1.2 ui-monospace,Menlo,monospace;padding:1
     </div>
 
     <div class="group">
+      <h3>Dallista</h3>
+      <div class="modes three" role="group" aria-label="Milyen dalok jöjjenek">
+        <button data-lang="all" aria-pressed="true">Mind</button>
+        <button data-lang="hu" aria-pressed="false">Magyar</button>
+        <button data-lang="int" aria-pressed="false">Külföldi</button>
+      </div>
+      <p class="libinfo" id="libInfo"></p>
+      <button class="btn" id="resetHist">Lejátszott dalok törlése</button>
+    </div>
+
+    <div class="group">
     <h3>Spotify</h3>
     <div class="warn" id="hostWarn" hidden>A Spotify a „localhost” címet nem fogadja el. Nyisd meg így: <b id="ipUrl"></b></div>
     <div class="step">
@@ -181,14 +194,17 @@ input[type=text]{width:100%;font:16px/1.2 ui-monospace,Menlo,monospace;padding:1
 
 <script>
 {
-  // Próba dallista. Az évszám az eredeti megjelenés éve (nem a Spotify-on látható újrakiadásé).
-  const SONGS = [
-    {id:'3nDfx9WqSNOfbuCP4yonzj', artist:'Omega', title:'Gyöngyhajú lány', year:1969},
-    {id:'7tFiyTwD0nx5a1eklYtX2J', artist:'Queen', title:'Bohemian Rhapsody', year:1975},
-    {id:'6EtX050BcNgvb2ydrrATLz', artist:'Neoton Família', title:'Santa Maria', year:1979, note:'A Spotify itt 1988-at mutat (válogatáslemez).'},
-    {id:'2WfaOiMkCvy7F5fcp2zZ8L', artist:'a-ha', title:'Take On Me', year:1985},
-    {id:'32OlwWuMpZ6b0aN2RZOeMS', artist:'Mark Ronson ft. Bruno Mars', title:'Uptown Funk', year:2014, note:'A Spotify itt 2015-öt mutat (az album éve).'}
+  // Tartalék dallista arra az esetre, ha a songs.dat nem töltődne be.
+  // Az évszám mindenhol az eredeti megjelenés éve (nem a Spotify-on látható újrakiadásé).
+  const FALLBACK = [
+    {id:'2KFwExMxFfrGYL6nN23oEF', artist:'Metro', title:'Citromízű banán', year:1969, lang:'hu', genre:'beat'},
+    {id:'2ECReVEeiSQk8zpC9TRAwx', artist:'Procol Harum', title:'A Whiter Shade of Pale', year:1967, lang:'int', genre:'rock'},
+    {id:'7pJKmRAA68S8CTYWhiQqpL', artist:'Neoton Família', title:'Monte Carlo', year:1982, lang:'hu', genre:'disco'},
+    {id:'5ghIJDpPoe3CfHMGu71E6T', artist:'Nirvana', title:'Smells Like Teen Spirit', year:1991, lang:'int', genre:'punk/alter'},
+    {id:'2Foc5Q5nqNiosCNqttzHof', artist:'Daft Punk', title:'Get Lucky', year:2013, lang:'int', genre:'elektronikus'}
   ];
+  let LIB = FALLBACK;
+  const LANG = {hu: 'magyar', int: 'külföldi'};
   const SCOPES = 'user-modify-playback-state user-read-playback-state';
   const API = 'https://api.spotify.com/v1';
   const REDIRECT = location.origin + location.pathname.replace(/index\.html$/, '');
@@ -199,15 +215,54 @@ input[type=text]{width:100%;font:16px/1.2 ui-monospace,Menlo,monospace;padding:1
     set(k, v) { try { v == null ? localStorage.removeItem('evjarat.' + k) : localStorage.setItem('evjarat.' + k, JSON.stringify(v)); } catch {} }
   };
   const randInt = n => { const a = new Uint32Array(1); crypto.getRandomValues(a); return a[0] % n; };
-  const shuffle = arr => { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = randInt(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   const b64url = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 
-  let deck = shuffle(SONGS), pos = -1, mode = 'F', playing = false;
+  let current = null, dealt = 0, mode = 'F', playing = false;
   let ctrl = null, started = false, fallbackTimer = 0;   // részlet mód
   const setStatus = t => { $('status').textContent = t; };
   const setHint = t => { $('hint').textContent = t; };
   const setPlaying = on => { playing = on; $('record').classList.toggle('spin', on); $('play').innerHTML = on ? '❚❚&nbsp; Szünet' : '▶&nbsp; Lejátszás'; };
-  const cur = () => deck[pos];
+  const cur = () => current;
+
+  /* ---------- dallista és pakli ---------- */
+  // A songs.dat kicsit össze van keverve (megfordított base64), hogy a megoldásokat ne lehessen
+  // véletlenül kiolvasni, ha valaki belenéz a fájlba. Ez nem titkosítás.
+  async function loadLibrary() {
+    try {
+      const r = await fetch('songs.dat', {cache: 'no-cache'});
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const txt = (await r.text()).trim().split('').reverse().join('');
+      const bytes = Uint8Array.from(atob(txt), c => c.charCodeAt(0));
+      const list = JSON.parse(new TextDecoder().decode(bytes));
+      const songs = list.map(x => ({id: x.i, artist: x.a, title: x.t, year: x.y, lang: x.l, genre: x.g}))
+        .filter(s => /^[A-Za-z0-9]{22}$/.test(s.id) && s.year);
+      if (songs.length) LIB = songs;
+    } catch (e) { console.warn('A dallista nem töltődött be, a tartalék lista megy.', e); }
+  }
+  const langFilter = () => store.get('lang') || 'all';
+  const pool = () => LIB.filter(s => langFilter() === 'all' || s.lang === langFilter());
+  const playedSet = () => new Set(store.get('played') || []);
+  function nextSong() {
+    const p = pool(), seen = playedSet();
+    let fresh = p.filter(s => !seen.has(s.id)), wrapped = false;
+    if (!fresh.length) {
+      // minden dal szólt már ebből a körből: újrakezdjük, de csak ezeket a dalokat engedjük vissza
+      const ids = new Set(p.map(s => s.id));
+      store.set('played', [...seen].filter(id => !ids.has(id)));
+      fresh = p.length > 1 && current ? p.filter(s => s.id !== current.id) : p; wrapped = true;
+    }
+    return {s: fresh[randInt(fresh.length)], wrapped};
+  }
+  function markPlayed(id) {
+    const arr = store.get('played') || [];
+    if (!arr.includes(id)) { arr.push(id); store.set('played', arr); }
+  }
+  function freshCount() { const seen = playedSet(); return pool().filter(s => !seen.has(s.id)).length; }
+  function updateLibInfo() {
+    const hu = LIB.filter(s => s.lang === 'hu').length, int = LIB.length - hu;
+    $('libInfo').textContent = `${LIB.length} dal (${hu} magyar, ${int} külföldi). Ebből a válogatásból még nem szólt: ${freshCount()}.`;
+    document.querySelectorAll('[data-lang]').forEach(b => b.setAttribute('aria-pressed', b.dataset.lang === langFilter()));
+  }
 
   /* ---------- Spotify bejelentkezés (PKCE, kliens-titok nélkül) ---------- */
   async function login() {
@@ -377,12 +432,13 @@ input[type=text]{width:100%;font:16px/1.2 ui-monospace,Menlo,monospace;padding:1
   }
   async function draw() {
     if (mode === 'F') await stopFull(); else if (ctrl && playing) ctrl.pause();
-    pos++;
-    if (pos >= deck.length) { deck = shuffle(SONGS); pos = 0; }
-    const s = cur();
+    const {s, wrapped} = nextSong();
+    current = s; markPlayed(s.id); dealt++;
     $('card').classList.remove('flipped');
-    $('year').textContent = s.year; $('song').textContent = s.title; $('artist').textContent = s.artist; $('note').textContent = s.note || '';
-    $('count').textContent = `${pos + 1}. kártya · még ${deck.length - pos - 1}`;
+    $('year').textContent = s.year; $('song').textContent = s.title; $('artist').textContent = s.artist;
+    $('note').textContent = [LANG[s.lang], s.genre].filter(Boolean).join(' · ');
+    $('count').textContent = wrapped ? `${dealt}. kártya · új kör` : `${dealt}. kártya · még ${freshCount()} új`;
+    updateLibInfo();
     setPlaying(false); started = false; lowerCrop(); pendingResume = false;
     if (ctrl) ctrl.loadUri('spotify:track:' + s.id);
     showAsleep(false); readyText(); checkDevice();
@@ -452,6 +508,22 @@ input[type=text]{width:100%;font:16px/1.2 ui-monospace,Menlo,monospace;padding:1
   // a panel mellé (a sötét háttérre) koppintva is bezárul
   $('settings').addEventListener('click', e => { if (e.target === $('settings')) closeSettings(); });
   addEventListener('resize', placeCrop);
+  document.querySelectorAll('[data-lang]').forEach(b => b.addEventListener('click', () => {
+    store.set('lang', b.dataset.lang); updateLibInfo();
+    if (current && !pool().some(s => s.id === current.id)) draw();
+    else $('count').textContent = `${dealt}. kártya · még ${freshCount()} új`;
+  }));
+  // kétlépéses törlés, hogy véletlenül ne nullázódjon a lejátszási előzmény
+  let resetArmed = 0;
+  $('resetHist').addEventListener('click', () => {
+    const b = $('resetHist');
+    if (!resetArmed) {
+      b.textContent = 'Biztos? Koppints újra'; resetArmed = setTimeout(() => { resetArmed = 0; b.textContent = 'Lejátszott dalok törlése'; }, 4000);
+      return;
+    }
+    clearTimeout(resetArmed); resetArmed = 0; b.textContent = 'Lejátszott dalok törlése';
+    store.set('played', current ? [current.id] : []); updateLibInfo();
+  });
 
   /* ---------- indulás ---------- */
   (async () => {
@@ -462,6 +534,7 @@ input[type=text]{width:100%;font:16px/1.2 ui-monospace,Menlo,monospace;padding:1
     $('cid').value = store.get('clientId') || '';
     await handleRedirect();
     renderConn();
+    await loadLibrary();
     await draw();
     if (!store.get('auth') || !store.get('device')) openSettings();
     if (store.get('auth')) refreshDevices();
