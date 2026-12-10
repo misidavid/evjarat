@@ -302,7 +302,8 @@ input.name-in,input.mem-in{font:600 16px/1.2 Archivo,sans-serif}
         <li>A soron lévő csapat meghallgatja a dalt, és a saját idővonalán a + jelre koppintva megmutatja, szerintük hova kerül.</li>
         <li>Felfedéskor ha jó helyen van, a kártya náluk marad, ha nem, kiesik. Azonos évszám mellé bármelyik oldalra mehet.</li>
         <li>Aki először összegyűjti a kártyákat, nyer.</li>
-        <li>Zsetonok: mindenki kettővel indul, legfeljebb öt lehet. Zsetonért lehet lopni.</li>
+        <li>Zsetonok: mindenki kettővel indul, legfeljebb öt lehet. Zsetonért lehet lopni és kártyát venni.</li>
+        <li>Ingyen kártya 3 zsetonért: felfedés után bármelyik csapat beválthat 3 zsetont. Az app húz egy dalt, és felfordítva a helyére teszi az idővonalukon. Ha ezzel érik el a célt, nyernek.</li>
         <li>Lopás 1 zsetonért: felfedés előtt egy másik csapat egy másik helyre teszi a dalt. Ha a soron lévők tévedtek, a lopók viszont eltalálták, a kártya a lopóké.</li>
         <li>Előadó és cím: a felfedés előtt bármelyik csapat bemondhatja, lopás nélkül is. Ha a soron lévők pontosan kitalálják, ők kapnak egy zsetont.</li>
         <li>Ha a soron lévők nem tudták, az a másik csapat kap zsetont, amelyik először mondta be helyesen. Ha ez a lopó csapat, a lopása így ingyenes volt.</li>
@@ -788,11 +789,12 @@ input.name-in,input.mem-in{font:600 16px/1.2 Archivo,sans-serif}
   // baj, ha az iPad újratölti az oldalt, amíg a Spotify-ban jártunk.
   const COLORS = ['#ffd84a', '#3ddc84', '#5cc8ff', '#b98cff', '#ff9ecf', '#c6f432'];
   const CNAMES = ['Sárga', 'Zöld', 'Kék', 'Lila', 'Rózsaszín', 'Lime'];
-  const MAXTOK = 5;
+  const MAXTOK = 5, BUY = 3;   // legfeljebb ennyi zseton; ennyiért jár egy ingyen kártya
   let game = store.get('game');
   if (game && !(Array.isArray(game.teams) && game.teams.length && game.mystery)) game = null;
   if (game && game.stealBonus && game.result && game.result.stealTried != null) { game.otherBonus = game.result.stealTried; game.otherBonusGain = game.stealBonusGain || 0; }
   let selecting = null;   // a lopni készülő csapat indexe, amíg helyet választ
+  let buyArmed = null, buyTimer = 0;   // kártyavásárlás: első koppintásra csak megerősítést kér
   let viewTeam = null;    // kinek az idővonalát nézzük (null: a soron lévőét)
   const saveGame = () => store.set('game', game);
   const tvars = t => `--tc:${t.color};--ti:#1a1411`;
@@ -832,7 +834,7 @@ input.name-in,input.mem-in{font:600 16px/1.2 Archivo,sans-serif}
   function newTurnSong() {
     const {s} = nextSong(inPlay());
     markPlayed(s.id);
-    Object.assign(game, {mystery: songOf(s), phase: 'place', pick: null, steal: null, bonus: false, bonusGain: 0, otherBonus: null, otherBonusGain: 0, result: null, undo: null, winner: null});
+    Object.assign(game, {mystery: songOf(s), phase: 'place', pick: null, steal: null, bonus: false, bonusGain: 0, otherBonus: null, otherBonusGain: 0, buys: [], result: null, undo: null, winner: null});
     selecting = null; viewTeam = null;
     saveGame(); renderGame(); updateLibInfo(); loadSong(game.mystery);
   }
@@ -879,6 +881,26 @@ input.name-in,input.mem-in{font:600 16px/1.2 Archivo,sans-serif}
     if (game.bonus) { t.tokens = Math.max(0, t.tokens - (game.bonusGain || 0)); game.bonus = false; game.bonusGain = 0; }
     else { game.bonus = true; game.bonusGain = giveToken(t); setOther(null); }
     saveGame(); renderGame();
+  }
+  // Ingyen kártya 3 zsetonért, felfedés után: az app húz egy dalt, és felfordítva a helyére teszi.
+  // Az első koppintás csak megerősítést kér, mert a zseton nem jön vissza (csak a kör visszavonásával).
+  function buyCard(i) {
+    const t = game.teams[i];
+    if (game.phase !== 'result' || !game.tokens || t.tokens < BUY) return;
+    if (buyArmed !== i) {
+      buyArmed = i; clearTimeout(buyTimer);
+      buyTimer = setTimeout(() => { buyArmed = null; if (game) renderGame(); }, 4000);
+      renderGame(); return;
+    }
+    clearTimeout(buyTimer); buyArmed = null;
+    const {s} = nextSong(inPlay());
+    markPlayed(s.id);
+    const c = songOf(s);
+    t.tokens -= BUY; insertSorted(t.cards, c);
+    (game.buys = game.buys || []).push({team: i, song: c});
+    if (t.cards.length >= game.target) { game.phase = 'over'; game.winner = i; }
+    viewTeam = i;
+    saveGame(); renderGame(); updateLibInfo();
   }
   function toggleOtherBonus(i) {
     if (game.bonus || i === game.turn) return;
@@ -953,6 +975,7 @@ input.name-in,input.mem-in{font:600 16px/1.2 Archivo,sans-serif}
       }
     } else {
       tl.className = 'timeline static';
+      const bought = new Set((g.buys || []).map(b => b.song.id));
       const r = g.result, wrong = own && r && !r.ok, n = vt.cards.length;
       for (let i = 0; i <= n; i++) {
         if (wrong && i === r.gap) {
@@ -960,7 +983,7 @@ input.name-in,input.mem-in{font:600 16px/1.2 Archivo,sans-serif}
           items.push(tcard(g.mystery, 'wrong', el('span', {className: 'tag', style: st ? tvars(st) : '', textContent: st ? 'Elcsente: ' + st.name : 'Rossz hely'})));
         }
         if (wrong && okGap(vt.cards, i, g.mystery.year)) items.push(el('div', {className: 'slot should', textContent: 'ide'}));
-        if (i < n) { const c = vt.cards[i]; items.push(tcard(c, r && c.id === g.mystery.id ? 'new' : '')); }
+        if (i < n) { const c = vt.cards[i]; items.push(tcard(c, (r && c.id === g.mystery.id) || bought.has(c.id) ? 'new' : '')); }
       }
     }
     tl.replaceChildren(...items);
@@ -988,6 +1011,8 @@ input.name-in,input.mem-in{font:600 16px/1.2 Archivo,sans-serif}
         el('b', {textContent: r.ok ? 'Jó helyen!' : 'Nem jó helyen'}),
         el('div', {className: 'rs'}, el('span', {className: 'ry', textContent: s.year}), ' · ' + s.title + ' – ' + s.artist),
         st ? el('div', {className: 'rs', textContent: `${st.name} elcsente a kártyát!`}) : tried ? el('div', {className: 'rs', textContent: `${tried.name} lopása nem jött össze.`}) : null));
+      for (const b of g.buys || []) A.push(el('p', {className: 'note2', style: `border-left:6px solid ${g.teams[b.team].color}`,
+        textContent: `${g.teams[b.team].name} ingyen kártyát kapott 3 zsetonért: ${b.song.year} · ${b.song.title} – ${b.song.artist}`}));
       if (over) {
         const rank = g.teams.map((t, i) => ({t, i})).sort((a, b) => b.t.cards.length - a.t.cards.length || b.t.tokens - a.t.tokens);
         A.push(el('ol', {className: 'rank'}, ...rank.map(({t}, k) => el('li', {style: tvars(t)}, `${k + 1}.`, el('b', {textContent: t.name}), `${t.cards.length} kártya`))));
@@ -996,13 +1021,21 @@ input.name-in,input.mem-in{font:600 16px/1.2 Archivo,sans-serif}
       } else {
         if (g.tokens) {
           const lbl = (t, on, gain, extra = '') => (on ? '✓ ' : '') + t.name + extra + (on && !gain ? ' (már öt zsetonja van)' : '');
+          const locked = (g.buys || []).length > 0;   // vásárlás után a már elköltött zsetont ne lehessen visszavenni
           A.push(el('p', {className: 'tip', textContent: 'Ki találta ki az előadót és a címet is? +1 zseton'}));
           A.push(el('div', {className: 'stealrow'},
-            el('button', {className: 'stealbtn', style: tvars(act), 'aria-pressed': String(!!g.bonus), onclick: toggleBonus, textContent: lbl(act, g.bonus, g.bonusGain, ' (soron)')}),
+            el('button', {className: 'stealbtn', style: tvars(act), 'aria-pressed': String(!!g.bonus), disabled: locked, onclick: toggleBonus, textContent: lbl(act, g.bonus, g.bonusGain, ' (soron)')}),
             ...g.teams.map((t, i) => i === g.turn ? null : el('button', {className: 'stealbtn', style: tvars(t), 'aria-pressed': String(g.otherBonus === i),
-              disabled: !!g.bonus, onclick: () => toggleOtherBonus(i), textContent: lbl(t, g.otherBonus === i, g.otherBonusGain, i === r.stealTried ? ' (lopó)' : '')})).filter(Boolean)));
-          if (g.bonus && g.teams.length > 1) A.push(el('p', {className: 'tip', textContent: 'A többiek nem kapnak zsetont, mert a soron lévők is kitalálták.'}));
+              disabled: locked || !!g.bonus, onclick: () => toggleOtherBonus(i), textContent: lbl(t, g.otherBonus === i, g.otherBonusGain, i === r.stealTried ? ' (lopó)' : '')})).filter(Boolean)));
+          if (locked) A.push(el('p', {className: 'tip', textContent: 'Kártyavásárlás után ebben a körben már nem módosítható.'}));
+          else if (g.bonus && g.teams.length > 1) A.push(el('p', {className: 'tip', textContent: 'A többiek nem kapnak zsetont, mert a soron lévők is kitalálták.'}));
           else if (g.teams.length > 2) A.push(el('p', {className: 'tip', textContent: 'A többi csapat közül az kapja, aki először mondta be.'}));
+          const rich = g.teams.map((t, i) => ({t, i})).filter(x => x.t.tokens >= BUY);
+          if (rich.length) {
+            A.push(el('p', {className: 'tip', textContent: `Ingyen kártya ${BUY} zsetonért:`}));
+            A.push(el('div', {className: 'stealrow'}, ...rich.map(({t, i}) => el('button', {className: 'stealbtn', style: tvars(t), 'aria-pressed': String(buyArmed === i),
+              onclick: () => buyCard(i), textContent: buyArmed === i ? `${t.name}: biztos? Koppints újra` : `${t.name}: kártyát kérünk`}))));
+          }
         }
         const nx = g.teams[(g.turn + 1) % g.teams.length];
         A.push(el('button', {className: 'big', textContent: g.teams.length > 1 ? `Következő: ${nx.name}` : 'Következő dal', onclick: nextTurn}));
