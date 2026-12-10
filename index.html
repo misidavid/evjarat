@@ -15,6 +15,9 @@ IDEA: a record sleeve pulled from a crate: front is a spinning vinyl, back is th
 PICTURE: the card itself, large, flipping between vinyl and answer.
 COLOUR and TYPE: tomato-red ground, black vinyl, paper-white back; Archivo 900 for the year, Archivo for text.
 LAYOUT: one column: title with a gear, card, two big buttons; settings live in a pop-up sheet.
+TEAM MODE: scoreboard pills (team colour band + progress to the target), a team-coloured turn banner,
+a compact black player strip, and the active team's timeline of small paper cards with "+" gaps to drop
+the mystery song into. iPad landscape: two columns (turn + player + actions | scoreboard + timeline).
 */
 :root{color-scheme:light dark;
   --bg:light-dark(#d9402a,#1b100d);--paper:light-dark(#fbf6ef,#f4ece4);--paperInk:#1a1411;--vinyl:#141110;--accent:#d9402a;
@@ -81,6 +84,106 @@ input[type=text]{width:100%;font:16px/1.2 ui-monospace,Menlo,monospace;padding:1
 .devs{display:grid;gap:6px;margin-top:8px}
 .devs label{display:flex;gap:10px;align-items:center;background:rgba(255,255,255,.08);padding:10px 12px;border-radius:10px;min-height:44px;cursor:pointer}
 .warn{background:#ffd84a;color:#1a1411;border-radius:10px;padding:10px 12px;font-size:14px;margin:10px 0}
+/* ---------- csapatjáték ---------- */
+.tleft,.tright{display:contents}
+body:not(.team) .tgrid{display:block}
+body:not(.team) #turn,body:not(.team) #tact,body:not(.team) .tright{display:none}
+body.team .row{display:none}
+body.team main{max-width:1180px}
+body.team .tgrid{display:flex;flex-direction:column;gap:14px}
+body.team #board{order:1}body.team #turn{order:2}body.team #stage{order:3}body.team #tact{order:4}body.team #tlwrap{order:5}
+@media (min-width:900px) and (orientation:landscape){
+  body.team .tgrid{display:grid;grid-template-columns:minmax(300px,360px) 1fr;gap:24px;align-items:start}
+  body.team .tleft,body.team .tright{display:flex;flex-direction:column;gap:14px}
+  body.team .tleft{position:sticky;top:12px}
+}
+/* csapatjátékban a kártyából keskeny lejátszósáv lesz; a megfejtés az idővonalon jelenik meg */
+body.team .card{aspect-ratio:auto}
+body.team .face{position:relative;inset:auto}
+body.team .back{display:none}
+body.team .front{display:flex;align-items:center;gap:14px;padding:14px;border-radius:20px}
+body.team .record{width:84px;margin:0;flex:none}
+body.team .front>div:last-child{flex:1}
+body.team .status{text-align:left;margin:0 0 8px}
+body.team .hint{text-align:left;margin-top:6px}
+.turn{background:var(--tc);color:var(--ti);border-radius:18px;padding:14px 18px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+.turn .tk{font-size:13px;font-weight:700;opacity:.85;text-transform:uppercase;letter-spacing:.06em}
+.turn .tname{display:block;font-weight:900;font-size:30px;line-height:1.05;overflow-wrap:anywhere}
+.turn .tmember{display:block;font-weight:700;font-size:18px;margin-top:2px}
+.modes.four{grid-template-columns:repeat(4,minmax(0,1fr))}
+.board{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+.pill{display:grid;gap:6px;text-align:left;border:0;border-left:8px solid var(--tc);border-radius:14px;padding:10px 12px;background:var(--paper);color:var(--paperInk);font:inherit;cursor:pointer;min-height:64px;transition:transform .2s}
+.pill.on{outline:4px solid var(--onbg);transform:scale(1.03);box-shadow:0 10px 24px rgba(0,0,0,.3)}
+.pill .pn{font-weight:800;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pill .bar{height:8px;border-radius:4px;background:rgba(0,0,0,.1);overflow:hidden}
+.pill .bar i{display:block;height:100%;background:var(--tc);transition:width .5s}
+.pill .ps{display:flex;justify-content:space-between;gap:6px;font-size:13px;color:#5a4d45;font-variant-numeric:tabular-nums}
+#tlwrap{background:var(--chip);border-radius:20px;padding:14px}
+.tlhead{font-weight:800;font-size:18px;line-height:1.2;margin:0}
+.tlsub{font-size:14px;color:var(--muted);margin:2px 0 12px}
+.timeline{display:flex;flex-wrap:wrap;row-gap:10px;align-items:stretch}
+.timeline.static{column-gap:10px}
+.tlback{margin-left:6px;background:none;border:0;color:var(--onbg);text-decoration:underline;font:700 14px Archivo,sans-serif;cursor:pointer;min-height:32px}
+.tcard.tagged{padding-bottom:30px}
+.tcard{width:112px;min-height:128px;background:var(--paper);color:var(--paperInk);border-radius:14px;padding:10px;display:flex;flex-direction:column;gap:3px;box-shadow:0 6px 14px rgba(0,0,0,.2);position:relative}
+.tcard .ty{font-weight:900;font-size:30px;line-height:1;color:var(--accent);letter-spacing:-.02em}
+.tcard .ta{font-size:12px;font-weight:700;line-height:1.2;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.tcard .tt{font-size:12px;color:#5a4d45;line-height:1.2;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.tcard.new{outline:4px solid #3ddc84;animation:pop .5s ease-out}
+.tcard.wrong{background:#3a2a26;color:#f4ece4;outline:4px solid #ff5a4a}
+.tcard.wrong .ty{color:#ff8a7a}
+.tcard.wrong .tt{color:#c9b9ad}
+.tcard .tag{position:absolute;left:8px;right:8px;bottom:8px;font-size:11px;font-weight:800;border-radius:6px;padding:2px 6px;background:var(--tc,#ff5a4a);color:var(--ti,#fff);text-align:center}
+@media (min-width:900px){.tcard,.mystery,.stealmark{width:130px;min-height:150px}.slot{min-height:150px}.tcard .ty{font-size:34px}.tcard .ta,.tcard .tt{font-size:13px}}
+@keyframes pop{0%{transform:scale(.7)}70%{transform:scale(1.06)}100%{transform:scale(1)}}
+@media (prefers-reduced-motion:reduce){.tcard.new{animation:none}.pill{transition:none}}
+.slot{width:34px;min-height:128px;border:0;background:transparent;color:var(--onbg);display:grid;place-items:center;cursor:pointer;border-radius:12px;font:900 22px/1 Archivo,sans-serif;opacity:.6;padding:0}
+.slot:hover:not(:disabled){opacity:1;background:var(--chip)}
+.slot:disabled{cursor:default;opacity:.2}
+.slot.pick{opacity:1;background:rgba(255,255,255,.18);outline:3px dashed var(--sc,var(--onbg))}
+.slot.should{opacity:1;width:auto;padding:0 8px;background:rgba(61,220,132,.25);outline:3px dashed #3ddc84;font-size:13px;font-weight:800}
+.mystery{width:112px;min-height:128px;margin:0 4px;background:var(--vinyl);color:#fff;border:4px solid var(--tc);border-radius:14px;display:grid;place-items:center;font:900 44px/1 Archivo,sans-serif;box-shadow:0 6px 14px rgba(0,0,0,.3)}
+.stealmark{width:112px;min-height:128px;margin:0 4px;background:var(--tc);color:var(--ti);border-radius:14px;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:4px;text-align:center;padding:8px;font-weight:800;font-size:14px;overflow-wrap:anywhere}
+.stealmark b{font-size:34px;line-height:1}
+.tact{display:flex;flex-direction:column;gap:10px}
+.tip{margin:0;font-size:15px;color:var(--muted)}
+.big{min-height:60px;border-radius:16px;border:0;font:800 19px/1.1 Archivo,sans-serif;cursor:pointer;background:var(--onbg);color:var(--bg);padding:8px 16px}
+.big:disabled{opacity:.45;cursor:default}
+.mini{display:flex;gap:8px;flex-wrap:wrap}
+.mini button{flex:1 1 140px;min-height:44px;border-radius:12px;border:2px solid var(--onbg);background:transparent;color:var(--onbg);font:700 14px/1.2 Archivo,sans-serif;cursor:pointer;padding:6px 10px}
+.mini button:disabled{opacity:.4;cursor:default}
+.mini button[aria-pressed=true]{background:var(--onbg);color:var(--bg)}
+.link{align-self:center;background:none;border:0;color:var(--onbg);text-decoration:underline;font:600 15px Archivo,sans-serif;min-height:44px;cursor:pointer}
+.result{background:var(--paper);color:var(--paperInk);border-radius:18px;padding:16px}
+.result b{display:block;font-weight:900;font-size:28px;line-height:1.1}
+.result.ok b{color:#1f9d55}.result.bad b{color:#d9402a}
+.result .rs{font-size:15px;margin-top:6px}
+.result .ry{font-weight:900;font-size:22px;color:var(--accent)}
+.stealrow{display:flex;gap:8px;flex-wrap:wrap}
+.stealbtn{flex:1 1 140px;border:0;border-radius:12px;min-height:48px;padding:8px 12px;background:var(--tc);color:var(--ti);font:700 14px/1.2 Archivo,sans-serif;cursor:pointer;text-align:left}
+.stealbtn[aria-pressed=true]{outline:4px solid var(--onbg)}
+.note2{margin:0;font-size:14px;background:var(--chip);border-radius:12px;padding:8px 12px}
+/* csapatok szerkesztése */
+.tedit{background:rgba(255,255,255,.06);border-radius:14px;padding:10px 10px 12px 12px;margin:10px 0;border-left:6px solid var(--tc)}
+.trow{display:flex;gap:6px;align-items:center}
+input.name-in,input.mem-in{font:600 16px/1.2 Archivo,sans-serif}
+.trow .btn{flex:none}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.mchip{display:inline-flex;align-items:center;gap:2px;background:#f4ece4;color:#1a1411;border-radius:999px;padding:2px 2px 2px 12px;font-size:14px;font-weight:600}
+.mchip button{width:32px;height:32px;border:0;border-radius:50%;background:transparent;color:#1a1411;cursor:pointer;font-size:16px}
+.x{flex:none;width:44px;height:44px;border:0;background:transparent;color:#f4ece4;font-size:22px;cursor:pointer;border-radius:10px}
+.x:hover{background:rgba(255,255,255,.1)}
+.btn.wide{display:block;width:100%;margin-top:14px}
+.rules{margin:14px 0 0;font-size:14px;color:#c9b9ad}
+.rules summary{cursor:pointer;font-weight:700;color:#f4ece4;min-height:32px}
+.rules ul{padding-left:18px;margin:8px 0 0}
+.rules li{margin:4px 0}
+.win{text-align:center;padding-top:20px}
+.trophy{font-size:64px;line-height:1}
+.win h2{font-size:28px;font-weight:900;margin:8px 0 12px}
+.rank{list-style:none;padding:0;margin:0;text-align:left}
+.rank li{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.06);margin:6px 0;border-left:6px solid var(--tc)}
+.rank li b{flex:1}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -90,12 +193,18 @@ input[type=text]{width:100%;font:16px/1.2 ui-monospace,Menlo,monospace;padding:1
     <h1>Évjárat</h1>
     <div class="hr">
       <span class="count" id="count"></span>
+      <button class="gear" id="openTeams" aria-label="Csapatjáték" title="Csapatjáték">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+      </button>
       <button class="gear" id="openSettings" aria-label="Beállítások" title="Beállítások">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
       </button>
     </div>
   </header>
 
+  <div class="tgrid">
+  <div class="tleft">
+  <div class="turn" id="turn" aria-live="polite"></div>
   <div class="stage" id="stage">
     <div class="card" id="card">
       <div class="face front">
@@ -134,8 +243,62 @@ input[type=text]{width:100%;font:16px/1.2 ui-monospace,Menlo,monospace;padding:1
     <button id="flip">Megfordítás</button>
     <button id="next" class="primary">Következő</button>
   </div>
+  <div class="tact" id="tact"></div>
+  </div>
+  <div class="tright">
+    <div class="board" id="board" role="group" aria-label="Állás"></div>
+    <section id="tlwrap" aria-labelledby="tlhead">
+      <h2 class="tlhead" id="tlhead"></h2>
+      <p class="tlsub" id="tlsub"></p>
+      <div class="timeline" id="timeline"></div>
+    </section>
+  </div>
+  </div>
 
 </main>
+
+<dialog class="sheet" id="teamsDlg" aria-labelledby="teamsTitle">
+  <div class="sheet-head">
+    <h2 id="teamsTitle">Csapatjáték</h2>
+    <button class="gear" id="closeTeams" aria-label="Bezárás" title="Bezárás">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+  </div>
+  <div class="sheet-body">
+    <button class="btn solid wide" id="resumeGame" hidden>Vissza a játékhoz</button>
+    <div class="group">
+      <h3>Csapatok és tagok</h3>
+      <div id="teamList"></div>
+      <button class="btn" id="addTeam">+ Új csapat</button>
+    </div>
+    <div class="group">
+      <h3>Hány kártyáig megy a játék?</h3>
+      <div class="modes four" role="group" aria-label="Cél">
+        <button data-target="5">5</button><button data-target="8">8</button><button data-target="10">10</button><button data-target="15">15</button>
+      </div>
+    </div>
+    <div class="group">
+      <h3>Zsetonok és lopás</h3>
+      <div class="modes" role="group" aria-label="Zsetonok és lopás">
+        <button data-tokens="1">Be</button><button data-tokens="0">Ki</button>
+      </div>
+    </div>
+    <details class="rules">
+      <summary>Szabályok röviden</summary>
+      <ul>
+        <li>Minden csapat egy felfordított kezdőkártyával indul.</li>
+        <li>A soron lévő csapat meghallgatja a dalt, és a saját idővonalán a + jelre koppintva megmutatja, szerintük hova kerül.</li>
+        <li>Felfedéskor ha jó helyen van, a kártya náluk marad, ha nem, kiesik. Azonos évszám mellé bármelyik oldalra mehet.</li>
+        <li>Aki először összegyűjti a kártyákat, nyer.</li>
+        <li>Zsetonok: mindenki kettővel indul. Ha a soron lévők az előadót és a címet is kitalálják, kapnak egyet (legfeljebb ötig).</li>
+        <li>1 zsetonért a soron lévők új dalt kérhetnek.</li>
+        <li>Lopás 1 zsetonért: felfedés előtt egy másik csapat egy másik helyre teszi a dalt. Ha a soron lévők tévedtek, a lopók viszont eltalálták, a kártya a lopóké.</li>
+      </ul>
+    </details>
+    <button class="btn solid wide" id="startGame">Játék indítása</button>
+    <button class="btn wide" id="exitGame" hidden>Kilépés a csapatjátékból</button>
+  </div>
+</dialog>
 
 <dialog class="sheet" id="settings" aria-labelledby="settingsTitle">
   <div class="sheet-head">
@@ -242,14 +405,17 @@ input[type=text]{width:100%;font:16px/1.2 ui-monospace,Menlo,monospace;padding:1
   const langFilter = () => store.get('lang') || 'all';
   const pool = () => LIB.filter(s => langFilter() === 'all' || s.lang === langFilter());
   const playedSet = () => new Set(store.get('played') || []);
-  function nextSong() {
+  // exclude: ezek most nem jöhetnek (pl. ami már valamelyik csapat idővonalán van)
+  function nextSong(exclude = new Set()) {
     const p = pool(), seen = playedSet();
-    let fresh = p.filter(s => !seen.has(s.id)), wrapped = false;
+    let fresh = p.filter(s => !seen.has(s.id) && !exclude.has(s.id)), wrapped = false;
     if (!fresh.length) {
       // minden dal szólt már ebből a körből: újrakezdjük, de csak ezeket a dalokat engedjük vissza
       const ids = new Set(p.map(s => s.id));
       store.set('played', [...seen].filter(id => !ids.has(id)));
-      fresh = p.length > 1 && current ? p.filter(s => s.id !== current.id) : p; wrapped = true;
+      fresh = p.filter(s => !exclude.has(s.id) && !(current && s.id === current.id));
+      if (!fresh.length) fresh = p;
+      wrapped = true;
     }
     return {s: fresh[randInt(fresh.length)], wrapped};
   }
@@ -430,18 +596,24 @@ input[type=text]{width:100%;font:16px/1.2 ui-monospace,Menlo,monospace;padding:1
     setStatus(!store.get('auth') ? 'Előbb jelentkezz be (fogaskerék, jobbra fent).' : dev ? 'Kész, mehet a zene.' : 'Válassz eszközt (fogaskerék, jobbra fent).');
     setHint(dev ? 'A dal itt szól: ' + dev.name : '');
   }
-  async function draw() {
+  // egy dal betöltése a lejátszóba (szabad játékban és csapatjátékban is)
+  async function loadSong(s) {
     if (mode === 'F') await stopFull(); else if (ctrl && playing) ctrl.pause();
-    const {s, wrapped} = nextSong();
-    current = s; markPlayed(s.id); dealt++;
+    current = s;
     $('card').classList.remove('flipped');
     $('year').textContent = s.year; $('song').textContent = s.title; $('artist').textContent = s.artist;
     $('note').textContent = [LANG[s.lang], s.genre].filter(Boolean).join(' · ');
-    $('count').textContent = wrapped ? `${dealt}. kártya · új kör` : `${dealt}. kártya · még ${freshCount()} új`;
-    updateLibInfo();
     setPlaying(false); started = false; lowerCrop(); pendingResume = false;
     if (ctrl) ctrl.loadUri('spotify:track:' + s.id);
     showAsleep(false); readyText(); checkDevice();
+  }
+  async function draw() {
+    if (game) return;   // csapatjátékban a körök vezérlik a dalokat
+    const {s, wrapped} = nextSong();
+    markPlayed(s.id); dealt++;
+    await loadSong(s);
+    $('count').textContent = wrapped ? `${dealt}. kártya · új kör` : `${dealt}. kártya · még ${freshCount()} új`;
+    updateLibInfo();
   }
   function setMode(m) {
     if (playing) { if (mode === 'F') stopFull(); else if (ctrl) ctrl.pause(); }
@@ -510,6 +682,7 @@ input[type=text]{width:100%;font:16px/1.2 ui-monospace,Menlo,monospace;padding:1
   addEventListener('resize', placeCrop);
   document.querySelectorAll('[data-lang]').forEach(b => b.addEventListener('click', () => {
     store.set('lang', b.dataset.lang); updateLibInfo();
+    if (game) return;   // csapatjátékban a folyamatban lévő dal marad, a következőtől érvényes
     if (current && !pool().some(s => s.id === current.id)) draw();
     else $('count').textContent = `${dealt}. kártya · még ${freshCount()} új`;
   }));
@@ -522,8 +695,281 @@ input[type=text]{width:100%;font:16px/1.2 ui-monospace,Menlo,monospace;padding:1
       return;
     }
     clearTimeout(resetArmed); resetArmed = 0; b.textContent = 'Lejátszott dalok törlése';
-    store.set('played', current ? [current.id] : []); updateLibInfo();
+    store.set('played', game ? [...inPlay()] : current ? [current.id] : []); updateLibInfo();
   });
+
+  /* ---------- csapatjáték ---------- */
+  // Hitster-szerű szabályok: mindenki egy kezdőkártyával indul, a soron lévő csapat a saját idővonalára
+  // teszi a titkos dalt; ha jó helyre került, megtartja. A játék állása a böngészőben marad, így az sem
+  // baj, ha az iPad újratölti az oldalt, amíg a Spotify-ban jártunk.
+  const COLORS = ['#ffd84a', '#3ddc84', '#5cc8ff', '#b98cff', '#ff9ecf', '#c6f432'];
+  const CNAMES = ['Sárga', 'Zöld', 'Kék', 'Lila', 'Rózsaszín', 'Lime'];
+  const MAXTOK = 5;
+  let game = store.get('game');
+  if (game && !(Array.isArray(game.teams) && game.teams.length && game.mystery)) game = null;
+  let selecting = null;   // a lopni készülő csapat indexe, amíg helyet választ
+  let viewTeam = null;    // kinek az idővonalát nézzük (null: a soron lévőét)
+  const saveGame = () => store.set('game', game);
+  const tvars = t => `--tc:${t.color};--ti:#1a1411`;
+  const songOf = s => ({id: s.id, artist: s.artist, title: s.title, year: s.year, lang: s.lang, genre: s.genre});
+  const okGap = (cards, g, y) => (g === 0 || cards[g - 1].year <= y) && (g === cards.length || cards[g].year >= y);
+  function insertSorted(cards, s) { let i = cards.findIndex(c => c.year > s.year); if (i < 0) i = cards.length; cards.splice(i, 0, s); }
+  function inPlay() {
+    const ids = new Set();
+    if (game) { for (const t of game.teams) for (const c of t.cards) ids.add(c.id); if (game.mystery) ids.add(game.mystery.id); }
+    return ids;
+  }
+  function el(tag, props = {}, ...kids) {
+    const e = document.createElement(tag);
+    for (const [k, v] of Object.entries(props)) {
+      if (k === 'style') e.style.cssText = v;
+      else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+      else if (k in e) e[k] = v; else e.setAttribute(k, v);
+    }
+    for (const c of kids) if (c != null && c !== false) e.append(c);
+    return e;
+  }
+
+  let wakeLock = null;   // játék közben ne aludjon el az iPad kijelzője
+  async function keepAwake() {
+    if (!game || wakeLock || document.visibilityState !== 'visible' || !('wakeLock' in navigator)) return;
+    try { wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', () => { wakeLock = null; }); } catch {}
+  }
+  document.addEventListener('visibilitychange', keepAwake);
+
+  function startGame(teams, target, tokens) {
+    game = {teams: teams.map(t => ({name: t.name, color: t.color, members: t.members.slice(), mi: 0, cards: [], tokens: tokens ? 2 : 0})),
+            target, tokens, turn: 0, round: 1};
+    const ex = new Set();
+    for (const t of game.teams) { const {s} = nextSong(ex); ex.add(s.id); markPlayed(s.id); t.cards.push(songOf(s)); }
+    newTurnSong();
+  }
+  function newTurnSong() {
+    const {s} = nextSong(inPlay());
+    markPlayed(s.id);
+    Object.assign(game, {mystery: songOf(s), phase: 'place', pick: null, steal: null, bonus: false, result: null, undo: null, winner: null});
+    selecting = null; viewTeam = null;
+    saveGame(); renderGame(); updateLibInfo(); loadSong(game.mystery);
+  }
+  function tapGap(g) {
+    if (game.phase !== 'place') return;
+    if (selecting != null) { if (g === game.pick) return; game.steal = {team: selecting, gap: g}; selecting = null; }
+    else { if (game.steal && game.steal.gap === g) return; game.pick = g; }
+    saveGame(); renderGame();
+  }
+  function toggleSteal(i) {
+    if (game.steal && game.steal.team === i) { game.steal = null; selecting = null; }
+    else if (selecting === i) selecting = null;
+    else { game.steal = null; selecting = i; }
+    saveGame(); renderGame();
+  }
+  function reveal() {
+    if (game.phase !== 'place' || game.pick == null) return;
+    const undo = JSON.stringify({...game, undo: null});
+    const t = game.teams[game.turn], s = game.mystery, ok = okGap(t.cards, game.pick, s.year);
+    const r = {ok, gap: game.pick, stealTried: null, stolenBy: null};
+    if (ok) t.cards.splice(game.pick, 0, s);
+    if (game.steal) {
+      const st = game.teams[game.steal.team];
+      st.tokens = Math.max(0, st.tokens - 1); r.stealTried = game.steal.team;
+      if (!ok && okGap(t.cards, game.steal.gap, s.year)) { insertSorted(st.cards, s); r.stolenBy = game.steal.team; }
+    }
+    Object.assign(game, {result: r, phase: 'result', undo});
+    const w = game.teams.findIndex(x => x.cards.length >= game.target);
+    if (w >= 0) { game.phase = 'over'; game.winner = w; }
+    selecting = null; viewTeam = null;
+    saveGame(); renderGame();
+  }
+  function undoReveal() { if (!game.undo) return; game = JSON.parse(game.undo); selecting = null; viewTeam = null; saveGame(); renderGame(); }
+  function toggleBonus() {
+    const t = game.teams[game.turn];
+    if (game.bonus) { game.bonus = false; t.tokens = Math.max(0, t.tokens - 1); }
+    else if (t.tokens < MAXTOK) { game.bonus = true; t.tokens++; }
+    saveGame(); renderGame();
+  }
+  function nextTurn() {
+    const t = game.teams[game.turn];
+    if (t.members.length) t.mi = (t.mi + 1) % t.members.length;
+    game.turn = (game.turn + 1) % game.teams.length;
+    if (game.turn === 0) game.round++;
+    newTurnSong();
+  }
+  function skipSong(paid) {
+    if (game.phase !== 'place') return;
+    const t = game.teams[game.turn];
+    if (paid) { if (t.tokens < 1) return; t.tokens--; }
+    newTurnSong();
+  }
+  function rematch() { startGame(game.teams, game.target, game.tokens); }
+  async function exitGame() {
+    if (mode === 'F') await stopFull(); else if (ctrl && playing) ctrl.pause();
+    game = null; saveGame(); if (wakeLock) wakeLock.release();
+    renderGame(); draw();
+  }
+
+  const gapLabel = (cards, i) => !cards.length ? 'Ide' : i === 0 ? `${cards[0].year} elé` : i === cards.length ? `${cards[i - 1].year} után` : `${cards[i - 1].year} és ${cards[i].year} közé`;
+  function tcard(c, cls = '', tag = null) {
+    return el('div', {className: 'tcard ' + cls + (tag ? ' tagged' : '')},
+      el('span', {className: 'ty', textContent: c.year}), el('span', {className: 'ta', textContent: c.artist}),
+      el('span', {className: 'tt', textContent: c.title}), tag);
+  }
+  function renderGame() {
+    document.body.classList.toggle('team', !!game);
+    placeCrop();
+    if (!game) return;
+    keepAwake();
+    const g = game, act = g.teams[g.turn], over = g.phase === 'over', placing = g.phase === 'place';
+    const vi = viewTeam ?? (over ? g.winner : g.turn), vt = g.teams[vi], own = vi === g.turn;
+    $('count').textContent = over ? 'Vége a játéknak' : `${g.round}. kör`;
+
+    // állás
+    $('board').replaceChildren(...g.teams.map((t, i) => el('button', {
+        className: 'pill' + (i === vi ? ' on' : ''), style: tvars(t), 'aria-pressed': String(i === vi),
+        'aria-label': `${t.name}: ${t.cards.length} kártya a ${g.target}-ből${g.tokens ? ', ' + t.tokens + ' zseton' : ''}. Idővonal megnézése.`,
+        onclick: () => { viewTeam = i; renderGame(); }},
+      el('span', {className: 'pn', textContent: (i === g.turn && !over ? '▶ ' : '') + t.name}),
+      el('span', {className: 'bar'}, el('i', {style: `width:${Math.min(100, t.cards.length / g.target * 100)}%`})),
+      el('span', {className: 'ps'}, el('span', {textContent: `${t.cards.length} / ${g.target}`}),
+        g.tokens ? el('span', {textContent: t.tokens ? '●'.repeat(t.tokens) : 'nincs zseton'}) : null))));
+
+    // ki következik
+    const bt = over ? g.teams[g.winner] : act;
+    $('turn').style.cssText = tvars(bt);
+    $('turn').replaceChildren(
+      el('span', {className: 'tk', textContent: over ? '🏆 Győztes' : 'Most jön'}),
+      el('span', {className: 'tname', textContent: bt.name}),
+      ...(!over && act.members.length ? [el('span', {className: 'tmember', textContent: 'Tippel: ' + act.members[act.mi % act.members.length]})] : []));
+
+    // idővonal
+    $('tlhead').textContent = `${vt.name} idővonala · ${vt.cards.length} kártya`;
+    const sub = $('tlsub'), tl = $('timeline'), items = [];
+    if (!own && !over) sub.replaceChildren('Csak nézet.', el('button', {className: 'tlback', textContent: `Vissza: ${act.name}`, onclick: () => { viewTeam = null; renderGame(); }}));
+    else if (placing) sub.textContent = selecting != null ? `${g.teams[selecting].name}: koppintsatok egy másik + jelre, oda, ahova szerintetek kerül.`
+      : g.pick == null ? 'Hallgassátok meg a dalt, aztán koppintsatok a + jelre ott, ahova szerintetek kerül.'
+      : 'Áttehetitek máshova is. Ha megvan, jöhet a felfedés.';
+    else if (own && g.result && !g.result.ok) sub.textContent = 'A piros kártya rossz helyre került. A zöld jel mutatja, hova kellett volna.';
+    else sub.textContent = '';
+    if (own && placing) {
+      tl.className = 'timeline';
+      const n = vt.cards.length, sc = selecting != null ? g.teams[selecting] : act;
+      for (let i = 0; i <= n; i++) {
+        if (i === g.pick) items.push(el('div', {className: 'mystery', style: tvars(act), role: 'img', 'aria-label': `${act.name} tippje: ${gapLabel(vt.cards, i)}`}, '?'));
+        else if (g.steal && g.steal.gap === i) { const st = g.teams[g.steal.team]; items.push(el('div', {className: 'stealmark', style: tvars(st)}, el('b', {textContent: '?'}), 'Lopás: ' + st.name)); }
+        else items.push(el('button', {className: 'slot' + (selecting != null ? ' pick' : ''), style: `--sc:${sc.color}`, textContent: '+',
+          'aria-label': `${selecting != null ? sc.name + ' lopása' : 'Ide tesszük'}: ${gapLabel(vt.cards, i)}`, onclick: () => tapGap(i)}));
+        if (i < n) items.push(tcard(vt.cards[i]));
+      }
+    } else {
+      tl.className = 'timeline static';
+      const r = g.result, wrong = own && r && !r.ok, n = vt.cards.length;
+      for (let i = 0; i <= n; i++) {
+        if (wrong && i === r.gap) {
+          const st = r.stolenBy != null ? g.teams[r.stolenBy] : null;
+          items.push(tcard(g.mystery, 'wrong', el('span', {className: 'tag', style: st ? tvars(st) : '', textContent: st ? 'Elcsente: ' + st.name : 'Rossz hely'})));
+        }
+        if (wrong && okGap(vt.cards, i, g.mystery.year)) items.push(el('div', {className: 'slot should', textContent: 'ide'}));
+        if (i < n) { const c = vt.cards[i]; items.push(tcard(c, r && c.id === g.mystery.id ? 'new' : '')); }
+      }
+    }
+    tl.replaceChildren(...items);
+
+    // gombok
+    const A = [];
+    if (placing) {
+      A.push(el('button', {className: 'big', textContent: 'Felfedés', disabled: g.pick == null, onclick: reveal}));
+      if (g.tokens && g.teams.length > 1) {
+        A.push(el('p', {className: 'tip', textContent: g.pick == null ? 'Lopni a tipp után lehet, 1 zsetonért.' : 'Lopás 1 zsetonért, a felfedés előtt:'}));
+        A.push(el('div', {className: 'stealrow'}, ...g.teams.map((t, i) => {
+          if (i === g.turn) return null;
+          const mine = g.steal && g.steal.team === i;
+          return el('button', {className: 'stealbtn', style: tvars(t), 'aria-pressed': String(mine || selecting === i),
+            disabled: g.pick == null || (t.tokens < 1 && !mine), onclick: () => toggleSteal(i),
+            textContent: mine ? `${t.name}: mégse lop` : selecting === i ? `${t.name}: válasszatok helyet` : `${t.name} lop`});
+        })));
+      }
+      A.push(el('div', {className: 'mini'},
+        g.tokens ? el('button', {textContent: 'Új dal (1 zseton)', disabled: act.tokens < 1, onclick: () => skipSong(true)}) : null,
+        el('button', {textContent: g.tokens ? 'Hibás dal, csere ingyen' : 'Másik dal', onclick: () => skipSong(false)})));
+    } else {
+      const r = g.result, s = g.mystery;
+      const st = r.stolenBy != null ? g.teams[r.stolenBy] : null, tried = r.stealTried != null ? g.teams[r.stealTried] : null;
+      A.push(el('div', {className: 'result ' + (r.ok ? 'ok' : 'bad'), role: 'status'},
+        el('b', {textContent: r.ok ? 'Jó helyen!' : 'Nem jó helyen'}),
+        el('div', {className: 'rs'}, el('span', {className: 'ry', textContent: s.year}), ' · ' + s.title + ' – ' + s.artist),
+        st ? el('div', {className: 'rs', textContent: `${st.name} elcsente a kártyát!`}) : tried ? el('div', {className: 'rs', textContent: `${tried.name} lopása nem jött össze.`}) : null));
+      if (over) {
+        const rank = g.teams.map((t, i) => ({t, i})).sort((a, b) => b.t.cards.length - a.t.cards.length || b.t.tokens - a.t.tokens);
+        A.push(el('ol', {className: 'rank'}, ...rank.map(({t}, k) => el('li', {style: tvars(t)}, `${k + 1}.`, el('b', {textContent: t.name}), `${t.cards.length} kártya`))));
+        A.push(el('button', {className: 'big', textContent: 'Visszavágó', onclick: rematch}));
+        A.push(el('div', {className: 'mini'}, el('button', {textContent: 'Új csapatok', onclick: openTeams})));
+      } else {
+        if (g.tokens) A.push(el('div', {className: 'mini'}, el('button', {'aria-pressed': String(!!g.bonus), disabled: act.tokens >= MAXTOK && !g.bonus, onclick: toggleBonus,
+          textContent: g.bonus ? `✓ Előadó és cím is megvolt (+1 zseton)` : `Előadó és cím is megvolt? +1 zseton`})));
+        const nx = g.teams[(g.turn + 1) % g.teams.length];
+        A.push(el('button', {className: 'big', textContent: g.teams.length > 1 ? `Következő: ${nx.name}` : 'Következő dal', onclick: nextTurn}));
+      }
+      A.push(el('button', {className: 'link', textContent: 'Elrontottuk, visszavonás', onclick: undoReveal}));
+    }
+    $('tact').replaceChildren(...A);
+  }
+
+  /* ---------- csapatok beállítása ---------- */
+  let draft = store.get('teamsDraft');
+  if (!draft || !Array.isArray(draft.teams) || !draft.teams.length)
+    draft = {teams: [0, 1].map(i => ({name: CNAMES[i] + ' csapat', color: COLORS[i], members: []})), target: 10, tokens: true};
+  const saveDraft = () => store.set('teamsDraft', draft);
+  function renderSetup() {
+    $('teamList').replaceChildren(...draft.teams.map((t, i) => {
+      const add = () => {
+        const v = mem.value.trim(); if (!v) return;
+        t.members.push(v.slice(0, 20)); saveDraft(); renderSetup();
+        $('teamList').querySelectorAll('.mem-in')[i].focus();
+      };
+      const mem = el('input', {type: 'text', className: 'mem-in', placeholder: 'Új tag neve', maxLength: 20, 'aria-label': `Új tag: ${t.name}`,
+        onkeydown: e => { if (e.key === 'Enter') { e.preventDefault(); add(); } }});
+      return el('div', {className: 'tedit', style: tvars(t)},
+        el('div', {className: 'trow'},
+          el('input', {type: 'text', className: 'name-in', value: t.name, maxLength: 24, 'aria-label': `${i + 1}. csapat neve`, oninput: e => { t.name = e.target.value; saveDraft(); }}),
+          draft.teams.length > 1 ? el('button', {className: 'x', textContent: '×', title: 'Csapat törlése', 'aria-label': `${t.name} törlése`,
+            onclick: () => { draft.teams.splice(i, 1); saveDraft(); renderSetup(); }}) : null),
+        t.members.length ? el('div', {className: 'chips'}, ...t.members.map((m, j) => el('span', {className: 'mchip'}, m,
+          el('button', {textContent: '×', 'aria-label': `${m} eltávolítása`, onclick: () => { t.members.splice(j, 1); saveDraft(); renderSetup(); }})))) : null,
+        el('div', {className: 'trow'}, mem, el('button', {className: 'btn', style: 'margin-top:0', textContent: 'Hozzáad', onclick: add})));
+    }));
+    $('addTeam').hidden = draft.teams.length >= COLORS.length;
+    document.querySelectorAll('[data-target]').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.target === draft.target)));
+    document.querySelectorAll('[data-tokens]').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.tokens === '1') === draft.tokens)));
+    const running = !!game && game.phase !== 'over';
+    $('resumeGame').hidden = !running; $('exitGame').hidden = !game;
+    $('startGame').textContent = running ? 'Új játék indítása' : 'Játék indítása';
+  }
+  function openTeams() { renderSetup(); const d = $('teamsDlg'); if (!d.open) { if (d.showModal) d.showModal(); else d.setAttribute('open', ''); } }
+  function closeTeams() { const d = $('teamsDlg'); if (d.close) d.close(); else d.removeAttribute('open'); }
+  // kétlépéses gomb: ha need() igaz, előbb figyelmeztet, és csak a második koppintásra lép
+  function confirmTap(btn, warn, fn, need = () => true) {
+    let armed = 0, orig = '';
+    btn.addEventListener('click', () => {
+      if (!armed && need()) { orig = btn.textContent; btn.textContent = warn; armed = setTimeout(() => { armed = 0; btn.textContent = orig; }, 4000); return; }
+      if (armed) { clearTimeout(armed); armed = 0; btn.textContent = orig; }
+      fn();
+    });
+  }
+  $('openTeams').addEventListener('click', openTeams);
+  $('closeTeams').addEventListener('click', closeTeams);
+  $('resumeGame').addEventListener('click', closeTeams);
+  $('teamsDlg').addEventListener('click', e => { if (e.target === $('teamsDlg')) closeTeams(); });
+  $('addTeam').addEventListener('click', () => {
+    const used = new Set(draft.teams.map(t => t.color)), k = COLORS.findIndex(c => !used.has(c));
+    if (k < 0) return;
+    draft.teams.push({name: CNAMES[k] + ' csapat', color: COLORS[k], members: []}); saveDraft(); renderSetup();
+  });
+  document.querySelectorAll('[data-target]').forEach(b => b.addEventListener('click', () => { draft.target = +b.dataset.target; saveDraft(); renderSetup(); }));
+  document.querySelectorAll('[data-tokens]').forEach(b => b.addEventListener('click', () => { draft.tokens = b.dataset.tokens === '1'; saveDraft(); renderSetup(); }));
+  confirmTap($('startGame'), 'Az eddigi állás elvész. Koppints újra', () => {
+    draft.teams.forEach((t, i) => { t.name = t.name.trim() || `${i + 1}. csapat`; });
+    saveDraft(); closeTeams(); startGame(draft.teams, draft.target, draft.tokens);
+  }, () => !!game && game.phase !== 'over');
+  confirmTap($('exitGame'), 'Biztos? Az állás elvész. Koppints újra', () => { closeTeams(); exitGame(); }, () => !!game && game.phase !== 'over');
 
   /* ---------- indulás ---------- */
   (async () => {
@@ -535,7 +981,8 @@ input[type=text]{width:100%;font:16px/1.2 ui-monospace,Menlo,monospace;padding:1
     await handleRedirect();
     renderConn();
     await loadLibrary();
-    await draw();
+    if (game) { renderGame(); await loadSong(game.mystery); updateLibInfo(); }
+    else await draw();
     if (!store.get('auth') || !store.get('device')) openSettings();
     if (store.get('auth')) refreshDevices();
   })();
